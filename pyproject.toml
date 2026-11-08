@@ -1,0 +1,157 @@
+[project]
+name = "nuuops-sim"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = ["ir-sim", "pysocialforce", "numpy", "scikit-image", "pydantic", "pyyaml"]
+
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["ruff==0.16.9", "mypy==2.3.1", "import-linter", "pytest", "pytest-cov", "pre-commit"]
+
+# ---------------------------------------------------------------- ruff: lint + format
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.format]
+quote-style = "double"
+docstring-code-format = true
+
+[tool.ruff.lint]
+preview = true
+explicit-preview-rules = true
+select = [
+    "E", "W", "F",      # pycodestyle, pyflakes
+    "I",                # import order
+    "N",                # pep8 naming
+    "UP",               # modern Python syntax
+    "B",                # bugbear
+    "A",                # shadowed builtins
+    "C4", "PIE", "SIM", # simpler code
+    "RET",              # early return, no else after return
+    "C90",              # cyclomatic complexity
+    "PL",               # pylint rules (size limits, magic values)
+    "PLR1702",          # too many nested blocks (preview)
+    "FBT",              # no boolean parameters: use an enum
+    "ANN",              # type hints on every function
+    "ARG",              # unused arguments
+    "SLF",              # no access to another object's private members
+    "TID",              # banned APIs (determinism, engine isolation)
+    "DTZ",              # no naive datetimes
+    "T20",              # no print
+    "ERA",              # no commented out code
+    "BLE", "TRY", "EM", # error handling
+    "PTH",              # pathlib
+    "S",                # security
+    "PT",               # pytest style
+    "RUF",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 6
+max-branches = 10
+max-returns = 6
+max-statements = 40
+max-nested-blocks = 3
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"random".msg = "Use SeedSource.random_for(component). Global random breaks repeatable runs."
+"numpy.random".msg = "Use SeedSource.random_for(component). Global random breaks repeatable runs."
+"time.time".msg = "Use SimClock. Wall time breaks repeatable runs."
+"time.monotonic".msg = "Use SimClock. Wall time breaks repeatable runs."
+"time.sleep".msg = "Use the Pacer. Sleep in sim logic breaks the tick loop."
+"datetime.datetime.now".msg = "Use SimClock."
+"irsim".msg = "Only engine/ may import the engine package."
+"mujoco".msg = "Only engine/ may import the engine package."
+
+[tool.ruff.lint.per-file-ignores]
+"src/nuuops_sim/engine/**" = ["TID251"]
+"src/nuuops_sim/runtime/sim_clock.py" = ["TID251"]
+"src/nuuops_sim/runtime/real_time_pacer.py" = ["TID251"]
+"src/nuuops_sim/runtime/seed_source.py" = ["TID251"]
+"tests/**" = ["S101", "PLR2004", "ANN", "SLF001"]
+"tools/**" = ["T20"]
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unreachable = true
+disallow_any_explicit = true
+mypy_path = "src"
+packages = ["nuuops_sim"]
+
+# pydantic's BaseModel is typed with Any, so every model subclass trips this rule.
+# config is the only package allowed to use pydantic, so the exception stays here.
+[[tool.mypy.overrides]]
+module = ["nuuops_sim.config.*"]
+disallow_any_explicit = false
+
+[[tool.mypy.overrides]]
+module = ["irsim.*", "pysocialforce.*", "skimage.*", "scipy.*", "yaml.*"]
+ignore_missing_imports = true
+
+# ---------------------------------------------------------------- import-linter: layers
+[tool.importlinter]
+root_package = "nuuops_sim"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers: each layer imports only layers below it"
+type = "layers"
+layers = [
+    "nuuops_sim.app",
+    "nuuops_sim.api",
+    "nuuops_sim.scenario | nuuops_sim.runtime",
+    "nuuops_sim.protocol",
+    "nuuops_sim.service | nuuops_sim.engine",
+    "nuuops_sim.importer | nuuops_sim.config | nuuops_sim.log",
+    "nuuops_sim.port",
+    "nuuops_sim.event",
+    "nuuops_sim.model",
+]
+
+[[tool.importlinter.contracts]]
+name = "Protocol servers reach the robot model only through ports"
+type = "forbidden"
+source_modules = ["nuuops_sim.protocol"]
+forbidden_modules = ["nuuops_sim.service", "nuuops_sim.engine", "nuuops_sim.runtime"]
+
+[[tool.importlinter.contracts]]
+name = "Sensors never call the navigation layer"
+type = "forbidden"
+source_modules = ["nuuops_sim.service.laser_sensor", "nuuops_sim.service.laser_noise_model"]
+forbidden_modules = ["nuuops_sim.service.path_follower", "nuuops_sim.service.global_planner"]
+
+[[tool.importlinter.contracts]]
+name = "Only the engine adapter imports an engine package"
+type = "forbidden"
+source_modules = [
+    "nuuops_sim.app", "nuuops_sim.api", "nuuops_sim.config", "nuuops_sim.event",
+    "nuuops_sim.importer", "nuuops_sim.log", "nuuops_sim.model", "nuuops_sim.port",
+    "nuuops_sim.protocol", "nuuops_sim.runtime", "nuuops_sim.scenario", "nuuops_sim.service",
+]
+forbidden_modules = ["irsim", "mujoco"]
+
+# ---------------------------------------------------------------- tests
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers --cov=nuuops_sim --cov-report=term-missing --cov-fail-under=85"
+
+[tool.coverage.run]
+branch = true
+source = ["src/nuuops_sim"]
+
+# ---------------------------------------------------------------- structure rules
+[tool.nuuops-structure]
+max-function-name = 29

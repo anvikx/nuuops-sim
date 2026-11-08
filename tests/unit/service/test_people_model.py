@@ -1,0 +1,113 @@
+import numpy as np
+import pytest
+
+from nuuops_sim.runtime.seed_source import SeedSource
+from nuuops_sim.service import PeopleModel, PersonPlan
+
+DT_S = 0.1
+RADIUS_MM = 200.0
+NO_WALLS = np.empty((0, 4), dtype=np.float64)
+WALKER = PersonPlan("walker", 1000.0, 2000.0, 9000.0, 2000.0)
+OTHER = PersonPlan("other", 1000.0, 6000.0, 9000.0, 6000.0)
+
+
+def build(plans, seed=1, walls=NO_WALLS):
+    return PeopleModel(plans, walls, SeedSource(seed).random_for("people"), RADIUS_MM)
+
+
+def run(model, steps):
+    for _ in range(steps):
+        model.step(DT_S)
+    return model.people()
+
+
+def test_start_is_reported_in_mm_before_stepping():
+    person = build([WALKER]).people()[0]
+    assert (person.person_id, person.x_mm, person.y_mm) == ("walker", 1000.0, 2000.0)
+    assert person.radius_mm == RADIUS_MM
+
+
+def test_initial_velocity_points_at_goal_in_mm_per_s():
+    person = build([WALKER]).people()[0]
+    assert 800.0 <= person.velocity_x_mm_s <= 1400.0
+    assert person.velocity_y_mm_s == pytest.approx(0.0)
+
+
+def test_same_seed_same_poses_after_50_steps():
+    assert run(build([WALKER, OTHER], seed=7), 50) == run(build([WALKER, OTHER], seed=7), 50)
+
+
+def test_different_seed_different_poses():
+    assert run(build([WALKER], seed=1), 50) != run(build([WALKER], seed=2), 50)
+
+
+def test_person_gets_closer_to_goal():
+    model = build([WALKER])
+    run(model, 50)
+    after = model.people()[0]
+    assert abs(WALKER.goal_x_mm - after.x_mm) < abs(WALKER.goal_x_mm - WALKER.start_x_mm) - 3000.0
+
+
+def test_one_step_advances_by_velocity_times_dt():
+    model = build([WALKER])
+    before = model.people()[0]
+    model.step(DT_S)
+    after = model.people()[0]
+    assert after.x_mm - before.x_mm == pytest.approx(after.velocity_x_mm_s * DT_S)
+
+
+def test_goal_drives_direction():
+    north = PersonPlan("north", 0.0, 0.0, 0.0, 9000.0)
+    person = run(build([north]), 10)[0]
+    assert person.y_mm > 1000.0
+    assert abs(person.x_mm) < 1.0
+
+
+def test_walls_push_person_away():
+    wall = np.array([[0.0, 2300.0, 10000.0, 2300.0]])
+    near_wall = PersonPlan("near", 1000.0, 2000.0, 9000.0, 2000.0)
+    free = run(build([near_wall]), 20)[0]
+    walled = run(build([near_wall], walls=wall), 20)[0]
+    assert walled.y_mm < free.y_mm
+
+
+def test_group_members_stay_closer_than_loners():
+    far_apart = [
+        PersonPlan("a", 1000.0, 1000.0, 9000.0, 1000.0, group_id="pair"),
+        PersonPlan("b", 1000.0, 4000.0, 9000.0, 4000.0, group_id="pair"),
+    ]
+    loners = [
+        PersonPlan("a", 1000.0, 1000.0, 9000.0, 1000.0),
+        PersonPlan("b", 1000.0, 4000.0, 9000.0, 4000.0),
+    ]
+    grouped = run(build(far_apart), 30)
+    alone = run(build(loners), 30)
+    assert abs(grouped[0].y_mm - grouped[1].y_mm) < abs(alone[0].y_mm - alone[1].y_mm)
+
+
+def test_obstacle_poses_match_people():
+    model = build([WALKER, OTHER])
+    run(model, 5)
+    obstacles = model.obstacle_poses()
+    assert [(o.obstacle_id, o.x_mm, o.y_mm, o.radius_mm) for o in obstacles] == [
+        (p.person_id, p.x_mm, p.y_mm, p.radius_mm) for p in model.people()
+    ]
+
+
+@pytest.mark.filterwarnings("ignore:invalid value:RuntimeWarning")
+def test_person_at_goal_stays_put():
+    stuck = PersonPlan("stuck", 500.0, 500.0, 500.0, 500.0)
+    person = run(build([stuck]), 5)[0]
+    assert (person.x_mm, person.y_mm) == (500.0, 500.0)
+
+
+def test_no_people_is_allowed():
+    model = build([])
+    model.step(DT_S)
+    assert model.people() == ()
+
+
+def test_state_history_does_not_grow():
+    model = build([WALKER])
+    run(model, 20)
+    assert len(model._crowd.peds.ped_states) == 0

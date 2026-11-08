@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.coverage
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+/data/
+/runs/
+# pysocialforce opens a log file in the working directory at import.
+file.log

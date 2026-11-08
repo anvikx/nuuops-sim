@@ -1,0 +1,89 @@
+# Omron LD-90 "Nuusku". Source tags: map, assumed, from_robot, from_record, unknown.
+# map: the number is read from a ConfigParam line of maps/robomo.map (MobilePlanner config saved
+#   in the map) when the profile loads. The entry names the parameter as "Parent/Name" and
+#   holds no value. "map:NNN" in a comment cites the line of the first copy.
+# assumed: no robot source has it. The comment says why.
+# Nothing here is guessed. unknown values wait for the LD-90 manual (I611) or recorded data (T081).
+# Open check: compare the map config once with Nuusku's live config in MobilePlanner. The stored
+# copy can differ from what runs.
+name: ld90-nuusku
+
+# Map Parent=General: Width 500, LengthFront 348 + LengthRear 348 (map:633-636).
+# No single parameter holds the length. 696 is the sum, a test compares it with the map.
+footprint_length_mm: {value: 696, source: from_robot}
+footprint_width_mm: {source: map, parameter: "General/Width"}
+# Radius needed to turn in place.
+turn_radius_mm: {source: map, parameter: "General/Radius"}
+# Not in the map. Check the I611 manual.
+wheel_base_mm: {value: null, source: unknown}
+
+# Path following limits come from Path Planning Settings (design doc table), not from
+# "Robot config". CONFLICT, open: "Robot config" TransVelMax is 500 (map:1363) and RotVelMax is
+# 140, and these may cap the real robot below MaxSpeed 1000. Not resolved here.
+max_linear_velocity_mm_s: {source: map, parameter: "Path Planning Settings/MaxSpeed"}
+# Reverse speed: Robot config TransNegVelMax is -210 (map:1364). The map stores it negative.
+# The profile holds the magnitude, so the sign flip stays here and is not derived.
+max_reverse_velocity_mm_s: {value: 210, source: from_robot}
+max_angular_velocity_deg_s: {source: map, parameter: "Path Planning Settings/MaxRotSpeed"}
+linear_acceleration_mm_s2: {source: map, parameter: "Path Planning Settings/GoalTransAccel"}
+linear_deceleration_mm_s2: {source: map, parameter: "Path Planning Settings/GoalTransDecel"}
+angular_acceleration_deg_s2: {source: map, parameter: "Path Planning Settings/GoalRotAccel"}
+angular_deceleration_deg_s2: {source: map, parameter: "Path Planning Settings/GoalRotDecel"}
+
+# Hard caps and emergency stop.
+absolute_max_linear_velocity_mm_s: {source: map, parameter: "Absolute Movement Maximums/AbsoluteMaxTransVel"}
+absolute_max_angular_velocity_deg_s: {source: map, parameter: "Absolute Movement Maximums/AbsoluteMaxRotVel"}
+emergency_deceleration_mm_s2: {source: map, parameter: "Path Planning Settings/SuperMaxTransDecel"}
+
+arrival_position_tolerance_mm: {source: map, parameter: "Path Planning Settings/GoalDistanceTol"}
+arrival_heading_tolerance_deg: {source: map, parameter: "Path Planning Settings/GoalAngleTol"}
+
+# Goal fail rules.
+seconds_to_fail_s: {source: map, parameter: "Path Planning Settings/SecsToFail"}
+replan_attempt_limit: {source: map, parameter: "Path Planning Settings/NumTimesToReplan"}
+goal_occupied_fail_distance_mm: {source: map, parameter: "Path Planning Settings/GoalOccupiedFailDistance"}
+
+# Clearance. FrontClearance also exists under Docking (50), FollowGuide and Move: Path Defaults,
+# so the parent in the parameter matters.
+front_clearance_mm: {source: map, parameter: "Path Planning Settings/FrontClearance"}
+front_padding_at_slow_speed_mm: {source: map, parameter: "Path Planning Settings/FrontPaddingAtSlowSpeed"}
+front_padding_at_fast_speed_mm: {source: map, parameter: "Path Planning Settings/FrontPaddingAtFastSpeed"}
+slow_speed_mm_s: {source: map, parameter: "Path Planning Settings/SlowSpeed"}
+fast_speed_mm_s: {source: map, parameter: "Path Planning Settings/FastSpeed"}
+
+# Slow down when localization is poor.
+slow_down_localization_score_threshold: {source: map, parameter: "Localization settings/SlowDownMaxThreshold"}
+slow_down_min_linear_velocity_mm_s: {source: map, parameter: "Localization settings/SlowDownTransVelMin"}
+
+# Docking speeds (Parent=Docking, map:509 and map:512).
+docking_linear_velocity_mm_s: {source: map, parameter: "Docking/TranslationalSpeed"}
+docking_angular_velocity_deg_s: {source: map, parameter: "Docking/RotationalSpeed"}
+
+# Capacity is not in the map. Warning level is Parent="Robot config" LowStateOfChargeWarning, map:1372.
+battery_capacity_wh: {value: null, source: unknown}
+low_charge_warning_percent: {source: map, parameter: "Robot config/LowStateOfChargeWarning"}
+
+# Mounts: map Parent=Laser_1 / Laser_2 (LaserX/Y/Th, map:694-696 and map:734-736).
+# Beam count, range and scan rate are in neither the map nor the repo nor the vault references
+# (no S300 or TiM data sheet found). They stay unknown. Do not fill them from memory.
+# fov_deg is derived by hand from LaserIgnore, no code does it.
+lasers:
+  - name: Laser_1  # LaserType s3series, LaserZ 190, map:700
+    mount_x_mm: {source: map, parameter: "Laser_1/LaserX"}
+    mount_y_mm: {source: map, parameter: "Laser_1/LaserY"}
+    mount_heading_deg: {source: map, parameter: "Laser_1/LaserTh"}
+    # LaserIgnore -135:-120,120:135 (map:698) ignores only inside +-135, so the sensor sees 270.
+    # The two 15 degree ignore bands are not modelled, LaserSpec has no ignore field.
+    fov_deg: {value: 270, source: assumed}
+    beam_count: {value: null, source: unknown}
+    max_range_mm: {value: null, source: unknown}
+    scan_rate_hz: {value: null, source: unknown}
+  - name: Laser_2  # LaserType tim3XX, LaserIsLow true (floor laser), LaserZ 58, map:740
+    mount_x_mm: {source: map, parameter: "Laser_2/LaserX"}
+    mount_y_mm: {source: map, parameter: "Laser_2/LaserY"}
+    mount_heading_deg: {source: map, parameter: "Laser_2/LaserTh"}
+    # LaserIgnore -63:-180,180:63 (map:738) keeps -63 to 63, so 126 degrees are used.
+    fov_deg: {value: 126, source: assumed}
+    beam_count: {value: null, source: unknown}
+    max_range_mm: {value: null, source: unknown}
+    scan_rate_hz: {value: null, source: unknown}

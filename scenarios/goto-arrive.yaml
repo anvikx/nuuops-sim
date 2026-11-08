@@ -1,0 +1,12 @@
+# Robot starts at the dock approach and drives to Stage (goal from maps/robomo.map:2714).
+name: goto-arrive
+seed: 1
+map_name: robomo
+robot_profile_name: ld90-nuusku
+start_pose: {x_mm: 5892, y_mm: -2549, heading_deg: 88.013863}  # goal "Infront Of Dock"
+people: []
+faults: []
+checks:
+  - type: arcl_lines_in_order
+    lines: ["Going to Stage", "Arrived at Stage"]
+    within_s: 120

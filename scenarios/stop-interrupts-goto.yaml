@@ -1,0 +1,18 @@
+# A person stands near the route to Lab Entrance; the stop must interrupt the drive in progress.
+# Goals from maps/robomo.map:2711-2717.
+name: stop-interrupts-goto
+seed: 2
+map_name: robomo
+robot_profile_name: ld90-nuusku
+start_pose: {x_mm: 10320, y_mm: 4273, heading_deg: 0}  # goal "HallwayMid"
+people:
+  - id: person-1
+    start: {x_mm: 12000, y_mm: 4400}
+    goal: {x_mm: 9000, y_mm: 4300}
+faults:
+  - at_s: 5
+    body: {type: force_localization_score, score: 0.2, hold_s: 3}
+checks:
+  - type: arcl_lines_in_order
+    lines: ["Going to Lab Entrance", "Interrupted: Going to Lab Entrance"]
+    within_s: 60
