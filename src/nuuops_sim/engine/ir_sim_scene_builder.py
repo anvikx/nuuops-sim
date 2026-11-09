@@ -87,6 +87,7 @@ class IRSimSceneBuilder:
             irsim_environment=irsim_environment,
             robot=robot,
             planned_path_line=self._prepare_window(irsim_environment, world),
+            window=pyplot.gcf(),
         )
 
     def _prepare_window(self, irsim_environment: EnvBase, world: WorldModel) -> Line2D:

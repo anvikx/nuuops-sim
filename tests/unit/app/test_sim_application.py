@@ -5,6 +5,7 @@ from pathlib import Path
 import matplotlib
 import pytest
 from matplotlib import pyplot
+from matplotlib.backend_bases import CloseEvent
 
 from nuuops_sim.app.run_mode import RunMode
 from nuuops_sim.app.sim_application import SimApplication
@@ -17,6 +18,8 @@ REPO = Path(__file__).resolve().parents[3]
 LOGIN_SECRET = "secret"  # noqa: S105
 UNREACHABLE_ORION_URL = "http://127.0.0.1:9"
 TICK_FAILURE = "tick failed"
+# goto-arrive needs about 6 s to arrive, so a close at tick 10 comes first.
+CLOSE_AT_TICK = 10
 
 
 @pytest.fixture
@@ -118,3 +121,28 @@ def test_window_shows_the_planned_path(root_dir: Path, monkeypatch: pytest.Monke
     goto_paths = [path for path in shown_paths if path]
     assert goto_paths
     assert goto_paths[0][0] == (5892.0, -2549.0)
+
+
+@pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
+def test_closing_the_window_ends_the_run(root_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    matplotlib.use("Agg")
+    step_count = 0
+    engine_step = IRSimEngine.step
+
+    def step_then_close(engine: IRSimEngine, dt_s: float) -> None:
+        nonlocal step_count
+        engine_step(engine, dt_s)
+        step_count += 1
+        if step_count == CLOSE_AT_TICK:
+            CloseEvent("close_event", pyplot.gcf().canvas)._process()
+
+    monkeypatch.setattr(IRSimEngine, "step", step_then_close)
+    options = replace(_options(root_dir, "goto-arrive"), render_mode=RenderMode.WINDOW)
+
+    try:
+        result = _run(options)
+    finally:
+        pyplot.close("all")
+
+    assert step_count == CLOSE_AT_TICK
+    assert result.outcomes == ()

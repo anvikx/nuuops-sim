@@ -1,5 +1,5 @@
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import numpy as np
 from numpy.typing import NDArray
@@ -90,6 +90,13 @@ class IRSimEngine(SimEnginePort):
             [mm_to_m(x_mm) for x_mm, _ in waypoints_mm],
             [mm_to_m(y_mm) for _, y_mm in waypoints_mm],
         )
+
+    def on_window_closed(self, listener: Callable[[], None]) -> None:
+        """Calls listener when the sim window closes. Headless there is no window."""
+        window = self._require_scene().window
+        if window is None:
+            return
+        window.canvas.mpl_connect("close_event", lambda _event: listener())
 
     def true_pose(self) -> Pose:
         state = self._require_scene().robot.state

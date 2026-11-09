@@ -4,7 +4,7 @@ import matplotlib
 import pytest
 from engine_helpers import CENTRE_LASER, make_body, make_world
 from matplotlib import pyplot
-from matplotlib.backend_bases import KeyEvent, LocationEvent
+from matplotlib.backend_bases import CloseEvent, KeyEvent, LocationEvent
 from matplotlib.collections import PathCollection
 from matplotlib.patches import Polygon
 
@@ -154,6 +154,30 @@ def test_headless_ignores_the_planned_path() -> None:
     engine.reset(make_world(), make_body(CENTRE_LASER), START)
 
     engine.show_planned_path(L_SHAPED_PATH_MM)
+
+    assert pyplot.get_fignums() == []
+
+
+def test_closing_the_window_tells_the_listener() -> None:
+    engine = IRSimEngine(IRSimSceneBuilder(RenderMode.WINDOW))
+    engine.reset(make_world(), make_body(CENTRE_LASER), START)
+    close_count = 0
+
+    def count_close() -> None:
+        nonlocal close_count
+        close_count += 1
+
+    engine.on_window_closed(count_close)
+    CloseEvent("close_event", pyplot.gcf().canvas)._process()
+
+    assert close_count == 1
+
+
+def test_headless_has_no_window_to_close() -> None:
+    engine = IRSimEngine(IRSimSceneBuilder(RenderMode.HEADLESS))
+    engine.reset(make_world(), make_body(CENTRE_LASER), START)
+
+    engine.on_window_closed(lambda: None)
 
     assert pyplot.get_fignums() == []
 

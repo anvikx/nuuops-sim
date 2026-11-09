@@ -176,6 +176,8 @@ class SimApplication:
         )
         run_log = self._open_run_log(spec)
         runtime = SimRuntime(clock, self._build_pacer(), participants, hooks, run_log)
+        # Without a window the sim would run on unseen, and only kill could end it.
+        robot.engine.on_window_closed(runtime.stop)
         control_api = self._build_control_api(spec, runtime, clock, runner, run_log)
         return SimGraph(
             runtime,

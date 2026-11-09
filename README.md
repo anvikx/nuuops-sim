@@ -81,6 +81,8 @@ NuuOps can then read the goals and routes from the map and send goto, patrol, st
 * the robot trail (gray), the last 5 minutes of travel
 * the planned path of the running goto, point goto or patrol leg (orange dashes)
 
+Closing the window ends the run, the same as `SIGTERM`: the servers stop, the run log closes, and the sim prints the check summary.
+
 The window needs a display, so it does not work in Docker. It adds about 25 ms to each tick.
 
 When no goto, point goto or patrol runs, you can drive the robot from the keyboard. Click the window first so it gets the key presses.
