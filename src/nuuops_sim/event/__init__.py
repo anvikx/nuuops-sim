@@ -4,6 +4,7 @@ from nuuops_sim.event.command_event import CommandEvent
 from nuuops_sim.event.docking_state_changed import DockingStateChanged
 from nuuops_sim.event.e_stop_changed import EStopChanged
 from nuuops_sim.event.failed_going_to import FailedGoingTo
+from nuuops_sim.event.failed_going_to_point import FailedGoingToPoint
 from nuuops_sim.event.fault_event import FaultEvent
 from nuuops_sim.event.going_to import GoingTo
 from nuuops_sim.event.going_to_point import GoingToPoint
@@ -23,6 +24,7 @@ __all__ = [
     "DockingStateChanged",
     "EStopChanged",
     "FailedGoingTo",
+    "FailedGoingToPoint",
     "FaultEvent",
     "GoingTo",
     "GoingToPoint",

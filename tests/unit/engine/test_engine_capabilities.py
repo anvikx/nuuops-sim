@@ -24,5 +24,8 @@ def test_body_with_a_non_positive_number_is_rejected():
             max_angular_velocity_deg_s=1.0,
             linear_acceleration_mm_s2=1.0,
             angular_acceleration_deg_s2=1.0,
+            linear_deceleration_mm_s2=1.0,
+            angular_deceleration_deg_s2=1.0,
+            emergency_deceleration_mm_s2=1.0,
             lasers=(),
         )

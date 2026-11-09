@@ -3,6 +3,7 @@ from nuuops_sim.event.arrived_at_point import ArrivedAtPoint
 from nuuops_sim.event.docking_state_changed import DockingStateChanged
 from nuuops_sim.event.e_stop_changed import EStopChanged
 from nuuops_sim.event.failed_going_to import FailedGoingTo
+from nuuops_sim.event.failed_going_to_point import FailedGoingToPoint
 from nuuops_sim.event.going_to import GoingTo
 from nuuops_sim.event.going_to_point import GoingToPoint
 from nuuops_sim.event.interrupted import Interrupted
@@ -18,6 +19,7 @@ type NavigationEvent = (
     | Arrived
     | ArrivedAtPoint
     | FailedGoingTo
+    | FailedGoingToPoint
     | Interrupted
     | Stopping
     | Stopped

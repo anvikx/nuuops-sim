@@ -6,6 +6,9 @@ robot_profile_name: ld90-nuusku
 start_pose: {x_mm: 5892, y_mm: -2549, heading_deg: 88.013863}  # goal "Infront Of Dock"
 people: []
 faults: []
+# The scenario sends the goto itself, so the run needs no NuuOps client.
+commands:
+  - {at_s: 0, line: "goto Stage"}
 checks:
   - type: arcl_lines_in_order
     lines: ["Going to Stage", "Arrived at Stage"]

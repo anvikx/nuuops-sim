@@ -37,6 +37,30 @@ def test_shipped_profile_loads_with_robot_values() -> None:
     assert [laser.name for laser in profile.lasers] == ["Laser_1", "Laser_2"]
 
 
+def test_watchdog_timeout_is_the_assumed_half_second() -> None:
+    profile = RobotProfileLoader().load(PROFILE_PATH, MAP_CONFIG)
+
+    assert profile.watchdog_timeout_s.value == 0.5
+    assert profile.watchdog_timeout_s.source == "assumed"
+
+
+def test_body_spec_carries_the_map_decelerations(tmp_path: Path) -> None:
+    def fill(document) -> None:
+        for laser in document["lasers"]:
+            laser["beam_count"] = {"value": 541, "source": "from_record"}
+            laser["max_range_mm"] = {"value": 30000, "source": "from_record"}
+            laser["scan_rate_hz"] = {"value": 25, "source": "from_record"}
+
+    profile = RobotProfileLoader().load(_mutated(tmp_path, fill), MAP_CONFIG)
+
+    body = profile.to_body_spec()
+    assert body.linear_deceleration_mm_s2 == 300
+    assert body.angular_deceleration_deg_s2 == float(
+        MAP_CONFIG[("Path Planning Settings", "GoalRotDecel")]
+    )
+    assert body.emergency_deceleration_mm_s2 == 1300
+
+
 def test_negative_speed_is_rejected_with_field_name(tmp_path: Path) -> None:
     path = _mutated(tmp_path, lambda doc: doc["max_reverse_velocity_mm_s"].update(value=-5))
 
@@ -88,8 +112,19 @@ def test_unreadable_and_non_mapping_files_are_rejected(tmp_path: Path) -> None:
         RobotProfileLoader().load(_write(tmp_path, "- 1\n- 2\n"), MAP_CONFIG)
 
 
-def test_shipped_lasers_cannot_become_specs_while_values_are_unknown() -> None:
+def test_shipped_lasers_convert_to_laser_specs() -> None:
     profile = RobotProfileLoader().load(PROFILE_PATH, MAP_CONFIG)
+
+    beam_counts = [laser.beam_count for laser in profile.laser_specs()]
+
+    assert beam_counts == [541, 127]
+
+
+def test_lasers_cannot_become_specs_while_values_are_unknown(tmp_path: Path) -> None:
+    def forget_beam_count(document) -> None:
+        document["lasers"][0]["beam_count"] = {"value": None, "source": "unknown"}
+
+    profile = RobotProfileLoader().load(_mutated(tmp_path, forget_beam_count), MAP_CONFIG)
 
     with pytest.raises(UnknownProfileValueError, match=r"lasers\[Laser_1\]\.beam_count"):
         profile.laser_specs()

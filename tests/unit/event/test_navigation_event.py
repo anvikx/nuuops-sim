@@ -10,6 +10,7 @@ from nuuops_sim.event import (
     DockingStateChanged,
     EStopChanged,
     FailedGoingTo,
+    FailedGoingToPoint,
     FaultEvent,
     GoingTo,
     GoingToPoint,
@@ -36,6 +37,7 @@ ALL_EVENTS: list[NavigationEvent] = [
     Arrived(STAMP_US, "Stage"),
     ArrivedAtPoint(STAMP_US, TARGET),
     FailedGoingTo(STAMP_US, "Stage", "no path"),
+    FailedGoingToPoint(STAMP_US, TARGET, "no path"),
     Interrupted(STAMP_US, GoingTo(STAMP_US, "Stage")),
     Stopping(STAMP_US),
     Stopped(STAMP_US),
@@ -62,6 +64,8 @@ def describe(event: NavigationEvent) -> str:  # noqa: C901, PLR0911, PLR0912
             return "arrived point"
         case FailedGoingTo(failure_reason=failure_reason):
             return f"failed {failure_reason}"
+        case FailedGoingToPoint(failure_reason=failure_reason):
+            return f"failed point {failure_reason}"
         case Interrupted():
             return "interrupted"
         case Stopping():
@@ -89,6 +93,7 @@ def test_every_event_is_described_with_its_facts() -> None:
         "arrived Stage",
         "arrived point",
         "failed no path",
+        "failed point no path",
         "interrupted",
         "stopping",
         "stopped",

@@ -15,6 +15,10 @@ class RunLogWriter:
         self._file: TextIO | None = None
         self._is_closed = False
 
+    @property
+    def path(self) -> Path:
+        return self._path
+
     def open(self, header: Mapping[str, object]) -> None:
         if self._file is not None or self._is_closed:
             msg = "run log already opened"

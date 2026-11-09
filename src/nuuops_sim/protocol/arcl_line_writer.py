@@ -19,11 +19,17 @@ class ArclLineWriter:
     def has_overflowed(self) -> bool:
         return self._has_overflowed
 
-    def send_line(self, text: str) -> None:
+    def send_line(self, text: str) -> bool:
+        """True when the line went to the socket, False when the socket is already closing."""
         if self._stream_writer.is_closing():
-            return
+            return False
 
         self._transmit(f"{text}{arcl_line_prefixes.LINE_ENDING}".encode("ascii", "replace"))
+        return True
+
+    def abort(self) -> None:
+        """Reset the connection without flushing, as a cable pull would look to the client."""
+        self._stream_writer.transport.abort()
 
     async def drain(self) -> None:
         await self._stream_writer.drain()
@@ -35,7 +41,6 @@ class ArclLineWriter:
             await self._stream_writer.wait_closed()
 
     def _transmit(self, payload: bytes) -> None:
-        # Seam for link faults (delay, drop, reorder): wrap or replace this call.
         self._stream_writer.write(payload)
         if self._stream_writer.transport.get_write_buffer_size() > MAX_WRITE_BUFFER_BYTES:
             self._has_overflowed = True

@@ -30,6 +30,7 @@ class OccupancyGrid:
         if inflation_radius_mm < 0:
             msg = f"inflation_radius_mm must not be negative, got {inflation_radius_mm}"
             raise ValueError(msg)
+        self._inflation_radius_mm = inflation_radius_mm
         self._frame = GridFrame.around(world, cell_size_mm)
         rasterizer = ObstacleRasterizer(self._frame)
         blocked_cells = rasterizer.obstacles(world, inflation_radius_mm) | rasterizer.forbidden(
@@ -43,6 +44,21 @@ class OccupancyGrid:
     def cost(self) -> NDArray[np.float64]:
         """Read-only. Free cells cost 1.0, blocked cells are inf (impassable for the planner)."""
         return self._cost
+
+    def cost_with_hits(
+        self,
+        hits_mm: NDArray[np.float64],
+        keep_free_x_mm: float,
+        keep_free_y_mm: float,
+    ) -> NDArray[np.float64]:
+        """Cost array with laser hits added as obstacles. The static cells stay cached.
+
+        Cells within the inflation radius of the keep free point are not blocked by hits: the
+        robot stands there, so its own start cell must stay free or no plan could begin.
+        """
+        extra_blocked = ObstacleRasterizer(self._frame).points(hits_mm, self._inflation_radius_mm)
+        extra_blocked &= ~self._disk(keep_free_x_mm, keep_free_y_mm)
+        return np.where(self._blocked_cells | extra_blocked, BLOCKED_COST, FREE_COST)
 
     @property
     def cell_size_mm(self) -> float:
@@ -64,6 +80,14 @@ class OccupancyGrid:
         if not self._frame.contains_cell(row_index, column_index):
             return True
         return bool(self._blocked_cells[row_index, column_index])
+
+    def _disk(self, centre_x_mm: float, centre_y_mm: float) -> NDArray[np.bool_]:
+        rows, columns = np.ogrid[: self._frame.row_count, : self._frame.column_count]
+        centre_row, centre_column = self._frame.to_cell(centre_x_mm, centre_y_mm)
+        distance_mm_squared = (
+            (rows - centre_row) ** 2 + (columns - centre_column) ** 2
+        ) * self._frame.cell_size_mm**2
+        return np.asarray(distance_mm_squared <= self._inflation_radius_mm**2, dtype=np.bool_)
 
     def is_blocked(self, x_mm: float, y_mm: float) -> bool:
         return self.is_cell_blocked(*self._frame.to_cell(x_mm, y_mm))

@@ -12,6 +12,11 @@ people:
 faults:
   - at_s: 5
     body: {type: force_localization_score, score: 0.2, hold_s: 3}
+# The stop comes while the robot still drives (the lowered score at 5 s slows it, the goal is
+# 3.4 m away), so the Interrupted line is the proof that stop cut the drive.
+commands:
+  - {at_s: 0, line: "goto Lab Entrance"}
+  - {at_s: 3, line: "stop"}
 checks:
   - type: arcl_lines_in_order
     lines: ["Going to Lab Entrance", "Interrupted: Going to Lab Entrance"]

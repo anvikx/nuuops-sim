@@ -24,7 +24,9 @@ STOPPING = StoppingDistanceModel(
 HALF_LENGTH_MM = 350.0
 BEAM_ANGLES_DEG = np.linspace(-90.0, 90.0, 181)
 LASER = LaserSpec(LASER_NAME, 0.0, 0.0, 0.0, 180.0, 181, MAX_RANGE_MM, 10.0)
-BODY = RobotBodySpec(700.0, 500.0, 1000.0, 200.0, 120.0, 250.0, 270.0, (LASER,))
+BODY = RobotBodySpec(
+    700.0, 500.0, 1000.0, 200.0, 120.0, 250.0, 270.0, 300.0, 150.0, 1300.0, (LASER,)
+)
 STRAIGHT_PATH = PlannedPath(((0.0, 0.0), (10000.0, 0.0)), 10000.0)
 FAR_AWAY_POSE = Pose(0.0, 0.0, 0.0)
 

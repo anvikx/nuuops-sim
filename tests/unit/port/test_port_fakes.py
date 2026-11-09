@@ -13,6 +13,7 @@ from nuuops_sim.event import NavigationEvent, NavigationEventListener
 from nuuops_sim.model import (
     ChargeState,
     DockingState,
+    EnvironmentReading,
     EStopState,
     ForcedDockingState,
     LaserScan,
@@ -48,6 +49,14 @@ def make_telemetry() -> RobotTelemetry:
         activity=RobotActivity.IDLE,
         activity_target_name=None,
         active_fault_names=(),
+        environment=EnvironmentReading(
+            co2_ppm=420.0,
+            temperature_deg_c=21.0,
+            relative_humidity_percent=40.0,
+            voc_index=100.0,
+            sound_level_dba=45.0,
+        ),
+        is_environment_write_stopped=False,
     )
 
 

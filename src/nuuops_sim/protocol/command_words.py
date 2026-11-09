@@ -9,5 +9,23 @@ DOCK = "dock"
 STATUS = "status"
 GET_GOALS = "getgoals"
 GET_ROUTES = "getroutes"
+QUERY_MOTORS = "querymotors"
+GET_FAULTS = "faultsget"
+ONE_LINE_STATUS = "onelinestatus"
+MAP_OBJECT_INFO = "mapobjectinfo"
 
-ALL = (GOTO, GOTO_POINT, PATROL, PATROL_ONCE, STOP, DOCK, STATUS, GET_GOALS, GET_ROUTES)
+ALL = (
+    GOTO,
+    GOTO_POINT,
+    PATROL,
+    PATROL_ONCE,
+    STOP,
+    DOCK,
+    STATUS,
+    GET_GOALS,
+    GET_ROUTES,
+    QUERY_MOTORS,
+    GET_FAULTS,
+    ONE_LINE_STATUS,
+    MAP_OBJECT_INFO,
+)

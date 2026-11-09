@@ -14,6 +14,9 @@ class RobotBodySpec:
     max_angular_velocity_deg_s: float
     linear_acceleration_mm_s2: float
     angular_acceleration_deg_s2: float
+    linear_deceleration_mm_s2: float
+    angular_deceleration_deg_s2: float
+    emergency_deceleration_mm_s2: float
     lasers: tuple[LaserSpec, ...]
 
     def __post_init__(self) -> None:

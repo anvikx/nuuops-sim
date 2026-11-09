@@ -29,6 +29,7 @@ class RobotProfile(BaseModel):
     absolute_max_linear_velocity_mm_s: PositiveSourcedFloat
     absolute_max_angular_velocity_deg_s: PositiveSourcedFloat
     emergency_deceleration_mm_s2: PositiveSourcedFloat
+    watchdog_timeout_s: PositiveSourcedFloat
     arrival_position_tolerance_mm: NonNegativeSourcedFloat
     arrival_heading_tolerance_deg: NonNegativeSourcedFloat
     seconds_to_fail_s: PositiveSourcedFloat
@@ -69,6 +70,15 @@ class RobotProfile(BaseModel):
             ),
             angular_acceleration_deg_s2=self.angular_acceleration_deg_s2.require(
                 "angular_acceleration_deg_s2"
+            ),
+            linear_deceleration_mm_s2=self.linear_deceleration_mm_s2.require(
+                "linear_deceleration_mm_s2"
+            ),
+            angular_deceleration_deg_s2=self.angular_deceleration_deg_s2.require(
+                "angular_deceleration_deg_s2"
+            ),
+            emergency_deceleration_mm_s2=self.emergency_deceleration_mm_s2.require(
+                "emergency_deceleration_mm_s2"
             ),
             lasers=self.laser_specs(),
         )

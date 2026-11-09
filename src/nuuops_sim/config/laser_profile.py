@@ -18,6 +18,8 @@ class LaserProfile(BaseModel):
     beam_count: PositiveSourcedInt
     max_range_mm: PositiveSourcedFloat
     scan_rate_hz: PositiveSourcedFloat
+    # Plain list: the map stores LaserIgnore as text and the resolver reads numbers only.
+    ignored_sectors_deg: list[tuple[float, float]] = Field(default_factory=list)
 
     def to_laser_spec(self) -> LaserSpec:
         """Fails when any value is unknown, so a half known laser never reaches the engine."""
@@ -32,4 +34,5 @@ class LaserProfile(BaseModel):
             beam_count=self.beam_count.require(f"lasers[{self.name}].beam_count"),
             max_range_mm=self.max_range_mm.require(f"lasers[{self.name}].max_range_mm"),
             scan_rate_hz=self.scan_rate_hz.require(f"lasers[{self.name}].scan_rate_hz"),
+            ignored_sectors_deg=tuple(self.ignored_sectors_deg),
         )

@@ -40,12 +40,16 @@ class FakeBodyPort(BodyPort):
         self._odometry = odometry
         self.commanded: list[Twist] = []
         self.stop_count = 0
+        self.emergency_stop_count = 0
 
     def command_velocity(self, twist: Twist) -> None:
         self.commanded.append(twist)
 
     def stop(self) -> None:
         self.stop_count += 1
+
+    def emergency_stop(self) -> None:
+        self.emergency_stop_count += 1
 
     def odometry(self) -> Odometry:
         return self._odometry

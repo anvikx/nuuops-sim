@@ -35,6 +35,10 @@ absolute_max_linear_velocity_mm_s: {source: map, parameter: "Absolute Movement M
 absolute_max_angular_velocity_deg_s: {source: map, parameter: "Absolute Movement Maximums/AbsoluteMaxRotVel"}
 emergency_deceleration_mm_s2: {source: map, parameter: "Path Planning Settings/SuperMaxTransDecel"}
 
+# The body stops when no velocity command arrives for this long. No robot or map source has it.
+# 0.5 s is the user's decision of 2026-11-09. Keep the assumed tag until a robot test measures it.
+watchdog_timeout_s: {value: 0.5, source: assumed}
+
 arrival_position_tolerance_mm: {source: map, parameter: "Path Planning Settings/GoalDistanceTol"}
 arrival_heading_tolerance_deg: {source: map, parameter: "Path Planning Settings/GoalAngleTol"}
 
@@ -64,8 +68,11 @@ battery_capacity_wh: {value: null, source: unknown}
 low_charge_warning_percent: {source: map, parameter: "Robot config/LowStateOfChargeWarning"}
 
 # Mounts: map Parent=Laser_1 / Laser_2 (LaserX/Y/Th, map:694-696 and map:734-736).
-# Beam count, range and scan rate are in neither the map nor the repo nor the vault references
-# (no S300 or TiM data sheet found). They stay unknown. Do not fill them from memory.
+# Beam count, range and scan rate are not in the map. User decision 2026-11-09: vendor nominal
+# values, marked assumed. Beam count = fov / angular resolution + 1.
+# S300 (s3series): 0.5 deg resolution, 30 m distance measuring range (distributor listings of
+# S30B-3011GB). Scan rate 25 Hz (40 ms cycle) is not confirmed: listings give only 80 ms response.
+# TiM310 (tim3XX): 1 deg resolution, 15 Hz, 4 m maximum range (SICK data sheet 1052627).
 # fov_deg is derived by hand from LaserIgnore, no code does it.
 lasers:
   - name: Laser_1  # LaserType s3series, LaserZ 190, map:700
@@ -73,17 +80,20 @@ lasers:
     mount_y_mm: {source: map, parameter: "Laser_1/LaserY"}
     mount_heading_deg: {source: map, parameter: "Laser_1/LaserTh"}
     # LaserIgnore -135:-120,120:135 (map:698) ignores only inside +-135, so the sensor sees 270.
-    # The two 15 degree ignore bands are not modelled, LaserSpec has no ignore field.
+    # The two 15 degree bands are masked in the localization score (ignored_sectors_deg).
     fov_deg: {value: 270, source: assumed}
-    beam_count: {value: null, source: unknown}
-    max_range_mm: {value: null, source: unknown}
-    scan_rate_hz: {value: null, source: unknown}
+    # Copy of the map LaserIgnore text, a test compares it with the map.
+    ignored_sectors_deg: [[-135, -120], [120, 135]]
+    beam_count: {value: 541, source: assumed}
+    max_range_mm: {value: 30000, source: assumed}
+    scan_rate_hz: {value: 25, source: assumed}
   - name: Laser_2  # LaserType tim3XX, LaserIsLow true (floor laser), LaserZ 58, map:740
     mount_x_mm: {source: map, parameter: "Laser_2/LaserX"}
     mount_y_mm: {source: map, parameter: "Laser_2/LaserY"}
     mount_heading_deg: {source: map, parameter: "Laser_2/LaserTh"}
     # LaserIgnore -63:-180,180:63 (map:738) keeps -63 to 63, so 126 degrees are used.
     fov_deg: {value: 126, source: assumed}
-    beam_count: {value: null, source: unknown}
-    max_range_mm: {value: null, source: unknown}
-    scan_rate_hz: {value: null, source: unknown}
+    ignored_sectors_deg: [[-63, -180], [180, 63]]
+    beam_count: {value: 127, source: assumed}
+    max_range_mm: {value: 4000, source: assumed}
+    scan_rate_hz: {value: 15, source: assumed}

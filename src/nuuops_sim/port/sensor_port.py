@@ -17,3 +17,7 @@ class SensorPort(ABC):
     @abstractmethod
     def detections(self) -> Sequence[Detection]:
         """Current camera detections; empty when nobody is seen."""
+
+    def active_fault_names(self) -> tuple[str, ...]:
+        """Faults held on sensing now. Not abstract: a source without faults has none."""
+        return ()

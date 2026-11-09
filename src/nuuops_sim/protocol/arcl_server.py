@@ -1,7 +1,10 @@
 import asyncio
 from collections.abc import Callable
 
+from nuuops_sim.port.link_fault_target import LinkFaultTarget
 from nuuops_sim.protocol.arcl_command_sink import ArclCommandSink
+from nuuops_sim.protocol.arcl_line_listener import ArclLineListener
+from nuuops_sim.protocol.arcl_outbox import ArclOutbox
 from nuuops_sim.protocol.arcl_session import ArclSession
 from nuuops_sim.protocol.arcl_session_end import ArclSessionEnd
 
@@ -11,8 +14,13 @@ _SESSION_ID_PREFIX = "arcl-"
 SessionEndCallback = Callable[[str, ArclSessionEnd], None]
 
 
-class ArclServer:
-    """TCP listener. One ArclSession task per client, all on the caller's event loop."""
+class ArclServer(LinkFaultTarget):
+    """TCP listener. One ArclSession task per client, all on the caller's event loop.
+
+    Event pushes and command replies wait in an outbox until flush, so they leave in virtual
+    time and link faults can act on them. The login prompt and command list are written at
+    once: they happen outside the tick loop and must work before the first tick.
+    """
 
     def __init__(
         self,
@@ -32,6 +40,8 @@ class ArclServer:
         # asyncio keeps only weak references to tasks, so a dropped task could be collected.
         self._tasks_by_session_id: dict[str, asyncio.Task[None]] = {}
         self._accepted_session_count = 0
+        self._outbox = ArclOutbox()
+        self._line_listeners: list[ArclLineListener] = []
 
     @property
     def bound_port(self) -> int:
@@ -59,19 +69,45 @@ class ArclServer:
         if listener is not None:
             await listener.wait_closed()
 
-    def send_to(self, session_id: str, text: str) -> None:
-        """Reply to one session. A client that already left is normal, so the line is dropped."""
-        session = self._sessions_by_id.get(session_id)
-        if session is None:
-            return
+    def add_line_listener(self, listener: ArclLineListener) -> None:
+        self._line_listeners.append(listener)
 
-        session.send_line(text)
+    def send_to(self, session_id: str, text: str) -> None:
+        """Queue a reply for one session. It goes out at the next flush that finds it due."""
+        self._outbox.enqueue(session_id, text)
 
     def broadcast(self, text: str) -> None:
-        """Push to logged in sessions only. A client at the password prompt gets nothing."""
-        for session in list(self._sessions_by_id.values()):
+        """Queue a push for logged in sessions only. A client at the password prompt gets nothing.
+
+        Each session gets its own copy, so a line fault counts copies, not pushes.
+        """
+        for session in self._sessions_by_id.values():
             if session.is_logged_in:
-                session.send_line(text)
+                self._outbox.enqueue(session.session_id, text)
+
+    def flush(self, now_us: int) -> None:
+        """Write every line due at now_us. A client that already left is normal: skip its lines."""
+        for line in self._outbox.release_due(now_us):
+            session = self._sessions_by_id.get(line.session_id)
+            if session is None or not session.send_line(line.text):
+                continue
+
+            for listener in self._line_listeners:
+                listener.on_line_sent(now_us, line.session_id, line.text)
+
+    def drop_connection(self) -> None:
+        """Abort every client socket. The listener stays open, so clients can log in again."""
+        for session in list(self._sessions_by_id.values()):
+            session.abort()
+
+    def delay_output(self, delay_ms: int, duration_s: float) -> None:
+        self._outbox.delay_output(delay_ms, duration_s)
+
+    def drop_next_lines(self, count: int) -> None:
+        self._outbox.drop_next_lines(count)
+
+    def reorder_next_lines(self, count: int) -> None:
+        self._outbox.reorder_next_lines(count)
 
     def _accept(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         self._accepted_session_count += 1

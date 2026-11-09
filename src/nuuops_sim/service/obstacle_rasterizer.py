@@ -19,6 +19,20 @@ class ObstacleRasterizer:
         self._mark_points(mask, world.points_mm)
         return self._inflate(mask, inflation_radius_mm)
 
+    def points(
+        self, points_mm: NDArray[np.float64], inflation_radius_mm: float
+    ) -> NDArray[np.bool_]:
+        """Inflated mask of loose points, such as laser hits. Points off the frame are dropped."""
+        mask = np.zeros((self._frame.row_count, self._frame.column_count), dtype=np.bool_)
+        for x_mm, y_mm in points_mm:
+            row_index, column_index = self._frame.to_cell(x_mm, y_mm)
+            # Dropped, not clipped: a negative index would wrap to the far edge of the array.
+            if self._frame.contains_cell(row_index, column_index):
+                mask[row_index, column_index] = True
+        if not mask.any():
+            return mask
+        return self._inflate(mask, inflation_radius_mm)
+
     def forbidden(self, areas: tuple[ForbiddenArea, ...]) -> NDArray[np.bool_]:
         mask = np.zeros((self._frame.row_count, self._frame.column_count), dtype=np.bool_)
         for area in areas:

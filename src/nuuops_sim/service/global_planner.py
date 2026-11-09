@@ -1,3 +1,5 @@
+import numpy as np
+from numpy.typing import NDArray
 from skimage.graph import route_through_array
 
 from nuuops_sim.model import Pose
@@ -16,9 +18,19 @@ class GlobalPlanner:
         self._grid = grid
 
     def plan(self, start: Pose, goal: Pose) -> PlannedPath:
+        return self._plan(start, goal, self._grid.cost)
+
+    def plan_around_hits(
+        self, start: Pose, goal: Pose, hits_mm: NDArray[np.float64]
+    ) -> PlannedPath:
+        """Plan with laser hits as extra obstacles. The static grid is not rebuilt."""
+        cost_with_hits = self._grid.cost_with_hits(hits_mm, start.x_mm, start.y_mm)
+        return self._plan(start, goal, cost_with_hits)
+
+    def _plan(self, start: Pose, goal: Pose, cost_grid: NDArray[np.float64]) -> PlannedPath:
         start_cell = self._free_cell("start", start)
         goal_cell = self._free_cell("goal", goal)
-        cells, cost = self._route(start_cell, goal_cell)
+        cells, cost = self._route(start_cell, goal_cell, cost_grid)
         waypoints_mm = tuple(self._grid.to_world(*cell) for cell in _drop_collinear(cells))
         return PlannedPath(waypoints_mm=waypoints_mm, length_mm=cost * self._grid.cell_size_mm)
 
@@ -28,10 +40,12 @@ class GlobalPlanner:
             raise NoPathError(msg)
         return self._grid.to_cell(pose.x_mm, pose.y_mm)
 
-    def _route(self, start_cell: Cell, goal_cell: Cell) -> tuple[list[Cell], float]:
+    def _route(
+        self, start_cell: Cell, goal_cell: Cell, cost_grid: NDArray[np.float64]
+    ) -> tuple[list[Cell], float]:
         try:
             cells, cost = route_through_array(  # type: ignore[no-untyped-call]
-                self._grid.cost, start_cell, goal_cell, fully_connected=True, geometric=True
+                cost_grid, start_cell, goal_cell, fully_connected=True, geometric=True
             )
         except ValueError as error:
             msg = f"no free route from cell {start_cell} to cell {goal_cell}"

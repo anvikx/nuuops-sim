@@ -13,6 +13,8 @@ class LaserSpec:
     beam_count: int
     max_range_mm: float
     scan_rate_hz: float
+    # (start_deg, end_deg) in the laser frame, from the map LaserIgnore. End order is free.
+    ignored_sectors_deg: tuple[tuple[float, float], ...] = ()
 
     def __post_init__(self) -> None:
         if self.beam_count <= 0:

@@ -149,3 +149,60 @@ def test_later_forbidden_area_keeps_earlier_one_blocked():
     triangle = ForbiddenArea("triangle", ((5000.0, 5000.0), (8000.0, 5000.0), (8000.0, 8000.0)))
     grid = OccupancyGrid(synthetic_world([[0, 0, 10000, 0]], [square, triangle]), 0.0)
     assert grid.is_blocked(5500.0, 5800.0)
+
+
+CORRIDOR_WALLS = [[0, 0, 10000, 0], [0, 4000, 10000, 4000]]
+HIT_RADIUS_MM = 300.0
+
+
+def hits_across_corridor(x_mm):
+    return np.array([[x_mm, float(y_mm)] for y_mm in range(0, 4001, 50)])
+
+
+def test_cost_with_hits_blocks_cells_near_hits_and_keeps_the_static_cost():
+    grid = OccupancyGrid(synthetic_world(CORRIDOR_WALLS), HIT_RADIUS_MM)
+    static_cost = grid.cost.copy()
+
+    cost = grid.cost_with_hits(np.array([[5000.0, 2000.0]]), 500.0, 2000.0)
+
+    row_index, column_index = grid.to_cell(5000.0, 2000.0)
+    assert np.isinf(cost[row_index, column_index])
+    assert np.isfinite(static_cost[row_index, column_index])
+    assert np.array_equal(grid.cost, static_cost)
+
+
+def test_cost_with_hits_keeps_the_robot_own_cells_free():
+    grid = OccupancyGrid(synthetic_world(CORRIDOR_WALLS), HIT_RADIUS_MM)
+
+    cost = grid.cost_with_hits(np.array([[5000.0, 2000.0]]), 5000.0, 2000.0)
+
+    row_index, column_index = grid.to_cell(5000.0, 2000.0)
+    assert np.isfinite(cost[row_index, column_index])
+
+
+def test_cost_with_hits_drops_hits_off_the_grid():
+    grid = OccupancyGrid(synthetic_world(CORRIDOR_WALLS), HIT_RADIUS_MM)
+
+    cost = grid.cost_with_hits(np.array([[-90000.0, -90000.0]]), 500.0, 2000.0)
+
+    assert np.array_equal(cost, grid.cost)
+
+
+def test_plan_around_hits_fails_when_hits_seal_the_corridor():
+    planner = GlobalPlanner(OccupancyGrid(synthetic_world(CORRIDOR_WALLS), HIT_RADIUS_MM))
+    start = Pose(500.0, 2000.0, 0.0)
+    goal = Pose(9500.0, 2000.0, 0.0)
+
+    assert planner.plan(start, goal).length_mm == pytest.approx(9000.0)
+    with pytest.raises(NoPathError):
+        planner.plan_around_hits(start, goal, hits_across_corridor(5000.0))
+
+
+def test_plan_around_hits_with_no_hits_equals_the_static_plan():
+    planner = GlobalPlanner(OccupancyGrid(synthetic_world(CORRIDOR_WALLS), HIT_RADIUS_MM))
+    start = Pose(500.0, 2000.0, 0.0)
+    goal = Pose(9500.0, 2000.0, 0.0)
+
+    path = planner.plan_around_hits(start, goal, np.empty((0, 2)))
+
+    assert path.length_mm == pytest.approx(planner.plan(start, goal).length_mm)

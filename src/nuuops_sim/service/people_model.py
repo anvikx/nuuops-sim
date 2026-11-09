@@ -24,6 +24,9 @@ STATE_COLUMNS = 6
 
 # Input wall columns are x1, y1, x2, y2. pysocialforce wants x1, x2, y1, y2.
 WALL_COLUMN_ORDER = [0, 2, 1, 3]
+# Same density as the pysocialforce default "resolution" config.
+WALL_POINTS_PER_M = 10.0
+MIN_POINTS_PER_WALL = 2
 
 
 class PeopleModel:
@@ -41,8 +44,8 @@ class PeopleModel:
         self._crowd = Simulator(
             state=self._initial_state_m(random_stream),
             groups=self._group_indices(),
-            obstacles=_wall_segments_m(wall_segments_mm),
         )
+        self._crowd.env._obstacles = _wall_points_m(_wall_segments_m(wall_segments_mm))  # noqa: SLF001
 
     def step(self, dt_s: float) -> None:
         # pysocialforce integrates with its own step_width (default 1.0 s) and has no
@@ -126,3 +129,21 @@ def _unit_direction(
 
 def _wall_segments_m(wall_segments_mm: NDArray[np.float64]) -> NDArray[np.float64]:
     return np.asarray(wall_segments_mm[:, WALL_COLUMN_ORDER] / MM_PER_M, dtype=np.float64)
+
+
+def _wall_points_m(wall_segments_m: NDArray[np.float64]) -> list[NDArray[np.float64]]:
+    # pysocialforce (scene.py EnvState.obstacles) samples int(length_m * 10) points per
+    # wall: 0 points below 0.1 m (an empty array that makes np.vstack fail) and 1 point
+    # below 0.2 m (the far end is lost). Sample here with at least both end points so
+    # no wall is dropped. The setter cannot take points, so the list is assigned
+    # directly. pysocialforce reads it through get_obstacles on every step.
+    lines = []
+    for start_x_m, end_x_m, start_y_m, end_y_m in wall_segments_m:
+        length_m = float(np.hypot(end_x_m - start_x_m, end_y_m - start_y_m))
+        count = max(MIN_POINTS_PER_WALL, int(length_m * WALL_POINTS_PER_M))
+        lines.append(
+            np.column_stack(
+                (np.linspace(start_x_m, end_x_m, count), np.linspace(start_y_m, end_y_m, count))
+            )
+        )
+    return lines

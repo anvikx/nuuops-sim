@@ -2,12 +2,16 @@
 
 from nuuops_sim.protocol.dock_command import DockCommand
 from nuuops_sim.protocol.empty_line_command import EmptyLineCommand
+from nuuops_sim.protocol.get_faults_command import GetFaultsCommand
 from nuuops_sim.protocol.get_goals_command import GetGoalsCommand
 from nuuops_sim.protocol.get_routes_command import GetRoutesCommand
 from nuuops_sim.protocol.goto_command import GotoCommand
 from nuuops_sim.protocol.goto_point_command import GotoPointCommand
 from nuuops_sim.protocol.malformed_command import MalformedCommand
+from nuuops_sim.protocol.map_object_info_command import MapObjectInfoCommand
+from nuuops_sim.protocol.one_line_status_command import OneLineStatusCommand
 from nuuops_sim.protocol.patrol_command import PatrolCommand
+from nuuops_sim.protocol.query_motors_command import QueryMotorsCommand
 from nuuops_sim.protocol.status_command import StatusCommand
 from nuuops_sim.protocol.stop_command import StopCommand
 from nuuops_sim.protocol.unknown_command import UnknownCommand
@@ -21,6 +25,10 @@ type ArclCommand = (
     | StatusCommand
     | GetGoalsCommand
     | GetRoutesCommand
+    | QueryMotorsCommand
+    | GetFaultsCommand
+    | OneLineStatusCommand
+    | MapObjectInfoCommand
     | UnknownCommand
     | MalformedCommand
     | EmptyLineCommand

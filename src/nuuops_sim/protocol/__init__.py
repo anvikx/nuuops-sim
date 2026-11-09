@@ -1,44 +1,76 @@
 from nuuops_sim.protocol.arcl_command import ArclCommand
+from nuuops_sim.protocol.arcl_command_executor import ArclCommandExecutor
 from nuuops_sim.protocol.arcl_command_parser import ArclCommandParser
 from nuuops_sim.protocol.arcl_command_sink import ArclCommandSink
+from nuuops_sim.protocol.arcl_event_relay import ArclEventRelay
 from nuuops_sim.protocol.arcl_line_formatter import ArclLineFormatter
+from nuuops_sim.protocol.arcl_line_listener import ArclLineListener
 from nuuops_sim.protocol.arcl_line_reader import ArclLineReader
 from nuuops_sim.protocol.arcl_line_writer import ArclLineWriter
+from nuuops_sim.protocol.arcl_outbox import ArclOutbox
 from nuuops_sim.protocol.arcl_server import ArclServer
 from nuuops_sim.protocol.arcl_session import ArclSession
 from nuuops_sim.protocol.arcl_session_end import ArclSessionEnd
 from nuuops_sim.protocol.dock_command import DockCommand
 from nuuops_sim.protocol.empty_line_command import EmptyLineCommand
+from nuuops_sim.protocol.fiware_connection import FiwareConnection
+from nuuops_sim.protocol.fiware_entity_ids import FiwareEntityIds
+from nuuops_sim.protocol.get_faults_command import GetFaultsCommand
 from nuuops_sim.protocol.get_goals_command import GetGoalsCommand
 from nuuops_sim.protocol.get_routes_command import GetRoutesCommand
 from nuuops_sim.protocol.goto_command import GotoCommand
 from nuuops_sim.protocol.goto_point_command import GotoPointCommand
 from nuuops_sim.protocol.line_too_long_error import LineTooLongError
 from nuuops_sim.protocol.malformed_command import MalformedCommand
+from nuuops_sim.protocol.map_object_info_command import MapObjectInfoCommand
+from nuuops_sim.protocol.ngsi_ld_http_client import NgsiLdHttpClient
+from nuuops_sim.protocol.ngsi_ld_request_error import NgsiLdRequestError
+from nuuops_sim.protocol.one_line_status_command import OneLineStatusCommand
+from nuuops_sim.protocol.outbound_line import OutboundLine
 from nuuops_sim.protocol.patrol_command import PatrolCommand
+from nuuops_sim.protocol.query_motors_command import QueryMotorsCommand
+from nuuops_sim.protocol.queued_arcl_command import QueuedArclCommand
+from nuuops_sim.protocol.sensor_entity_builder import SensorEntityBuilder
+from nuuops_sim.protocol.sensor_entity_writer import SensorEntityWriter
 from nuuops_sim.protocol.status_command import StatusCommand
 from nuuops_sim.protocol.stop_command import StopCommand
 from nuuops_sim.protocol.unknown_command import UnknownCommand
 
 __all__ = [
     "ArclCommand",
+    "ArclCommandExecutor",
     "ArclCommandParser",
     "ArclCommandSink",
+    "ArclEventRelay",
     "ArclLineFormatter",
+    "ArclLineListener",
     "ArclLineReader",
     "ArclLineWriter",
+    "ArclOutbox",
     "ArclServer",
     "ArclSession",
     "ArclSessionEnd",
     "DockCommand",
     "EmptyLineCommand",
+    "FiwareConnection",
+    "FiwareEntityIds",
+    "GetFaultsCommand",
     "GetGoalsCommand",
     "GetRoutesCommand",
     "GotoCommand",
     "GotoPointCommand",
     "LineTooLongError",
     "MalformedCommand",
+    "MapObjectInfoCommand",
+    "NgsiLdHttpClient",
+    "NgsiLdRequestError",
+    "OneLineStatusCommand",
+    "OutboundLine",
     "PatrolCommand",
+    "QueryMotorsCommand",
+    "QueuedArclCommand",
+    "SensorEntityBuilder",
+    "SensorEntityWriter",
     "StatusCommand",
     "StopCommand",
     "UnknownCommand",

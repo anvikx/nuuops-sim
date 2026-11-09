@@ -36,13 +36,19 @@ class ArclSession:
         self._command_sink = command_sink
         self._parser = ArclCommandParser()
         self._is_logged_in = False
+        self._was_dropped = False
 
     @property
     def is_logged_in(self) -> bool:
         return self._is_logged_in
 
-    def send_line(self, text: str) -> None:
-        self._line_writer.send_line(text)
+    def send_line(self, text: str) -> bool:
+        return self._line_writer.send_line(text)
+
+    def abort(self) -> None:
+        # Flagged first: the abort surfaces in run() as a plain disconnect otherwise.
+        self._was_dropped = True
+        self._line_writer.abort()
 
     async def run(self) -> ArclSessionEnd:
         """Serve until the client leaves or breaks the protocol. Never raises."""
@@ -63,6 +69,8 @@ class ArclSession:
         return await self._read_commands()
 
     def _disconnect_reason(self) -> ArclSessionEnd:
+        if self._was_dropped:
+            return ArclSessionEnd.CONNECTION_DROPPED
         if self._line_writer.has_overflowed:
             return ArclSessionEnd.SLOW_CLIENT
 

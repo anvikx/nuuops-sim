@@ -12,6 +12,9 @@ MAX_REVERSE_VELOCITY_MM_S = 210.0
 MAX_ANGULAR_VELOCITY_DEG_S = 140.0
 LINEAR_ACCELERATION_MM_S2 = 250.0
 ANGULAR_ACCELERATION_DEG_S2 = 270.0
+LINEAR_DECELERATION_MM_S2 = 300.0
+ANGULAR_DECELERATION_DEG_S2 = 150.0
+EMERGENCY_DECELERATION_MM_S2 = 1300.0
 
 FRONT_LASER = LaserSpec(
     name="front",
@@ -35,6 +38,9 @@ def make_body(lasers: tuple[LaserSpec, ...] = (FRONT_LASER,)) -> RobotBodySpec:
         max_angular_velocity_deg_s=MAX_ANGULAR_VELOCITY_DEG_S,
         linear_acceleration_mm_s2=LINEAR_ACCELERATION_MM_S2,
         angular_acceleration_deg_s2=ANGULAR_ACCELERATION_DEG_S2,
+        linear_deceleration_mm_s2=LINEAR_DECELERATION_MM_S2,
+        angular_deceleration_deg_s2=ANGULAR_DECELERATION_DEG_S2,
+        emergency_deceleration_mm_s2=EMERGENCY_DECELERATION_MM_S2,
         lasers=lasers,
     )
 

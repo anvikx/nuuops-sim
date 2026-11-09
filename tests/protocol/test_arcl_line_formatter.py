@@ -6,6 +6,7 @@ from nuuops_sim.event import (
     DockingStateChanged,
     EStopChanged,
     FailedGoingTo,
+    FailedGoingToPoint,
     GoingTo,
     GoingToPoint,
     Interrupted,
@@ -47,6 +48,8 @@ def formatter() -> ArclLineFormatter:
         (ArrivedAtPoint(STAMP_US, POINT), "Arrived at point 1500 -250 90"),
         # SimulatedRobotBridge.java:169; failure_reason has no place on the wire
         (FailedGoingTo(STAMP_US, "Goal 3", "no path"), "Error: Failed going to goal Goal 3"),
+        # vault arcl_commands.md:294 (tested): unreachable gotoPoint, no target in the line
+        (FailedGoingToPoint(STAMP_US, POINT, "no path"), "Error: Cannot find path"),
         # ArclResponseParser.java:278, ArclMessageClassifier.java:25-27
         (Interrupted(STAMP_US, GoingTo(STAMP_US, "Goal 3")), "Interrupted: Going to Goal 3"),
         (

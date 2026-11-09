@@ -1,0 +1,26 @@
+from dataclasses import dataclass
+
+from nuuops_sim.port.sim_engine_port import SimEnginePort
+from nuuops_sim.protocol.arcl_command_executor import ArclCommandExecutor
+from nuuops_sim.protocol.arcl_server import ArclServer
+from nuuops_sim.runtime.after_sensor_stepper import AfterSensorStepper
+from nuuops_sim.runtime.command_inbox import CommandInbox
+from nuuops_sim.service.navigation_controller import NavigationController
+from nuuops_sim.service.people_model import PeopleModel
+from nuuops_sim.service.robot_body import RobotBody
+from nuuops_sim.service.robot_sensors import RobotSensors
+
+
+@dataclass(frozen=True, slots=True)
+class TickParticipants:
+    """Everything stepped each tick, so SimRuntime keeps a short constructor."""
+
+    inbox: CommandInbox
+    executor: ArclCommandExecutor
+    people: PeopleModel
+    navigation: NavigationController
+    body: RobotBody
+    engine: SimEnginePort
+    sensors: RobotSensors
+    server: ArclServer
+    after_sensors: tuple[AfterSensorStepper, ...] = ()

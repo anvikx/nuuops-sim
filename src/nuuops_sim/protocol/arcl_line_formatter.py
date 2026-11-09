@@ -6,6 +6,7 @@ from nuuops_sim.event.arrived_at_point import ArrivedAtPoint
 from nuuops_sim.event.docking_state_changed import DockingStateChanged
 from nuuops_sim.event.e_stop_changed import EStopChanged
 from nuuops_sim.event.failed_going_to import FailedGoingTo
+from nuuops_sim.event.failed_going_to_point import FailedGoingToPoint
 from nuuops_sim.event.going_to import GoingTo
 from nuuops_sim.event.going_to_point import GoingToPoint
 from nuuops_sim.event.interrupted import Interrupted
@@ -15,7 +16,10 @@ from nuuops_sim.event.patrol_finished import PatrolFinished
 from nuuops_sim.event.patrol_started import PatrolStarted
 from nuuops_sim.event.stopped import Stopped
 from nuuops_sim.event.stopping import Stopping
+from nuuops_sim.model.charge_state import ChargeState
+from nuuops_sim.model.docking_state import DockingState
 from nuuops_sim.model.e_stop_state import EStopState
+from nuuops_sim.model.forced_docking_state import ForcedDockingState
 from nuuops_sim.model.goal import Goal
 from nuuops_sim.model.patrol_mode import PatrolMode
 from nuuops_sim.model.pose import Pose
@@ -29,6 +33,12 @@ _E_STOP_LINES = {
     EStopState.RELEASED: prefixes.E_STOP_RELIEVED,
 }
 
+# Vault arcl_commands.md:582 shows the docked Status field as DockingState: <state>, with
+# a generic state, and :595 tests Docked on the real robot. Undocked is not here: the robot
+# is then a normal navigating robot, so the activity words apply.
+_DOCKING_STATES_IN_STATUS = frozenset(
+    {DockingState.DOCKING, DockingState.DOCKED, DockingState.UNDOCKING}
+)
 
 # The vault does not say what an idle robot reports. "Stopped" is the last line it sends after
 # any stop, so it is the closest documented resting state. A test checks every activity is here.
@@ -53,7 +63,13 @@ class ArclLineFormatter:
         match event:
             case GoingTo() | GoingToPoint() | PatrolStarted():
                 return self.format_activity(event)
-            case Arrived() | ArrivedAtPoint() | FailedGoingTo() | PatrolFinished():
+            case (
+                Arrived()
+                | ArrivedAtPoint()
+                | FailedGoingTo()
+                | FailedGoingToPoint()
+                | PatrolFinished()
+            ):
                 return self._format_outcome(event)
             case Interrupted() | Stopping() | Stopped():
                 return self._format_stop_step(event)
@@ -82,18 +98,23 @@ class ArclLineFormatter:
         route_lines = [f"{prefixes.ROUTE_ENTRY} {route.name}" for route in routes]
         return [prefixes.ROUTES_HEADER, *route_lines, prefixes.END_OF_ROUTES]
 
+    def fault_list(self, fault_names: tuple[str, ...]) -> list[str]:
+        fault_lines = [self._format_fault(fault_name) for fault_name in fault_names]
+        return [*fault_lines, prefixes.END_OF_FAULT_LIST]
+
+    def motor_state(self, e_stop_state: EStopState) -> str:
+        # The sim has no disabled motor state, so a released EStop means motors enabled.
+        if e_stop_state is EStopState.PRESSED:
+            return prefixes.E_STOP_PRESSED
+        return prefixes.MOTORS_ENABLED
+
     def unknown_command(self) -> str:
         return prefixes.UNKNOWN_COMMAND
 
     def format_status(self, telemetry: RobotTelemetry) -> tuple[str, ...]:
         """Lines of the status reply, in the order the real robot sends them."""
         status_text = self._status_text(telemetry)
-        temperature_deg_c = telemetry.temperature_deg_c
-        temperature = (
-            prefixes.NO_TEMPERATURE_READING
-            if temperature_deg_c is None
-            else round(temperature_deg_c)
-        )
+        temperature = self._temperature_reading(telemetry)
         pose = telemetry.pose
         return (
             f"{prefixes.EXTENDED_STATUS} {status_text}",
@@ -104,11 +125,29 @@ class ArclLineFormatter:
             f"{prefixes.TEMPERATURE} {temperature}",
         )
 
+    def format_one_line_status(self, telemetry: RobotTelemetry) -> str:
+        """Same fields as format_status, joined on one line (vault arcl_commands.md:570)."""
+        return (
+            f"{prefixes.STATUS} {self._status_text(telemetry)} "
+            f"{prefixes.BATTERY_STATE_OF_CHARGE} {telemetry.state_of_charge_percent:.1f} "
+            f"{prefixes.LOCATION} {self._format_pose(telemetry.pose)} "
+            f"{prefixes.TEMPERATURE} {self._temperature_reading(telemetry)}"
+        )
+
+    def goal_info(self, goal: Goal) -> list[str]:
+        pose = goal.pose
+        return [
+            f'{prefixes.MAP_OBJECT_INFO_ENTRY} "{goal.name}" {prefixes.MAP_OBJECT_TYPE_GOAL} ""',
+            f'{prefixes.MAP_OBJECT_COORDINATES} "{goal.name}" '
+            f"{round(pose.x_mm)} {round(pose.y_mm)} {pose.heading_deg:.3f}",
+            prefixes.END_OF_MAP_OBJECT_INFO,
+        ]
+
     def command_error(self, reason: str) -> str:
         return f"{prefixes.COMMAND_ERROR_DESCRIPTION} {reason}"
 
     def _format_outcome(
-        self, event: Arrived | ArrivedAtPoint | FailedGoingTo | PatrolFinished
+        self, event: Arrived | ArrivedAtPoint | FailedGoingTo | FailedGoingToPoint | PatrolFinished
     ) -> str:
         match event:
             case Arrived(goal_name=goal_name):
@@ -117,6 +156,8 @@ class ArclLineFormatter:
                 return f"{prefixes.ARRIVED_AT_POINT} {self._format_pose(target)}"
             case FailedGoingTo(goal_name=goal_name):
                 return f"{prefixes.ERROR} {prefixes.FAILED_GOING_TO_GOAL} {goal_name}"
+            case FailedGoingToPoint():
+                return f"{prefixes.ERROR} {prefixes.CANNOT_FIND_PATH}"
             case PatrolFinished(route_name=route_name):
                 return f"{prefixes.FINISHED_PATROLLING_ROUTE} {route_name}"
             case _:
@@ -151,7 +192,26 @@ class ArclLineFormatter:
             case _:
                 assert_never(patrol_mode)
 
+    def _format_fault(self, fault_name: str) -> str:
+        # The sim keeps no fault descriptions, so the name stands in for both. The flags say
+        # not driving, not critical, application fault.
+        return (
+            f"{prefixes.FAULT_ENTRY} {prefixes.FAULT_TYPE_APPLICATION} {fault_name} "
+            f'"{fault_name}" "{fault_name}" false false true'
+        )
+
+    def _temperature_reading(self, telemetry: RobotTelemetry) -> int:
+        temperature_deg_c = telemetry.temperature_deg_c
+        if temperature_deg_c is None:
+            return prefixes.NO_TEMPERATURE_READING
+        return round(temperature_deg_c)
+
     def _status_text(self, telemetry: RobotTelemetry) -> str:
+        if telemetry.docking_state in _DOCKING_STATES_IN_STATUS:
+            return self._docking_words(
+                telemetry.docking_state, telemetry.forced_docking_state, telemetry.charge_state
+            )
+
         words = self._status_words(telemetry.activity)
         if telemetry.activity_target_name is None:
             return words
@@ -166,9 +226,17 @@ class ArclLineFormatter:
         return f"{round(pose.x_mm)} {round(pose.y_mm)}"
 
     def _format_docking_state(self, event: DockingStateChanged) -> str:
-        docking_word = self._wire_word(prefixes.DOCKING_STATE_WORDS, event.docking_state)
-        forced_word = self._wire_word(prefixes.FORCED_STATE_WORDS, event.forced_state)
-        charge_word = self._wire_word(prefixes.CHARGE_STATE_WORDS, event.charge_state)
+        return self._docking_words(event.docking_state, event.forced_state, event.charge_state)
+
+    def _docking_words(
+        self,
+        docking_state: DockingState,
+        forced_state: ForcedDockingState,
+        charge_state: ChargeState,
+    ) -> str:
+        docking_word = self._wire_word(prefixes.DOCKING_STATE_WORDS, docking_state)
+        forced_word = self._wire_word(prefixes.FORCED_STATE_WORDS, forced_state)
+        charge_word = self._wire_word(prefixes.CHARGE_STATE_WORDS, charge_state)
         return (
             f"{prefixes.DOCKING_STATE} {docking_word} "
             f"{prefixes.FORCED_STATE} {forced_word} "

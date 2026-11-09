@@ -45,5 +45,12 @@ class WorldModel:
         msg = f"unknown goal {name!r}, known goals: {sorted(self.goal_names())}"
         raise KeyError(msg)
 
+    def route(self, name: str) -> Route:
+        for route in self.routes:
+            if route.name == name:
+                return route
+        msg = f"unknown route {name!r}, known routes: {sorted(r.name for r in self.routes)}"
+        raise KeyError(msg)
+
     def goal_names(self) -> tuple[str, ...]:
         return tuple(goal.name for goal in self.goals)

@@ -13,6 +13,9 @@ MAX_REVERSE_MM_S = 300.0
 MAX_ANGULAR_DEG_S = 90.0
 LINEAR_ACCELERATION_MM_S2 = 500.0
 ANGULAR_ACCELERATION_DEG_S2 = 100.0
+LINEAR_DECELERATION_MM_S2 = 400.0
+ANGULAR_DECELERATION_DEG_S2 = 80.0
+EMERGENCY_DECELERATION_MM_S2 = 1000.0
 EPSILON = 1e-9
 
 
@@ -25,6 +28,9 @@ def _spec() -> RobotBodySpec:
         max_angular_velocity_deg_s=MAX_ANGULAR_DEG_S,
         linear_acceleration_mm_s2=LINEAR_ACCELERATION_MM_S2,
         angular_acceleration_deg_s2=ANGULAR_ACCELERATION_DEG_S2,
+        linear_deceleration_mm_s2=LINEAR_DECELERATION_MM_S2,
+        angular_deceleration_deg_s2=ANGULAR_DECELERATION_DEG_S2,
+        emergency_deceleration_mm_s2=EMERGENCY_DECELERATION_MM_S2,
         lasers=(),
     )
 
@@ -115,7 +121,7 @@ def test_renewed_command_keeps_watchdog_quiet(body: RobotBody, engine: FakeSimEn
 def test_stop_decelerates_within_expected_steps(body: RobotBody, engine: FakeSimEnginePort) -> None:
     _run_until_sent_linear(body, engine, Twist(MAX_FORWARD_MM_S, 0.0), MAX_FORWARD_MM_S)
     body.stop()
-    expected_steps = math.ceil(MAX_FORWARD_MM_S / LINEAR_ACCELERATION_MM_S2 / DT_S)
+    expected_steps = math.ceil(MAX_FORWARD_MM_S / LINEAR_DECELERATION_MM_S2 / DT_S)
 
     for _ in range(expected_steps - 1):
         body.step(DT_S)
@@ -123,6 +129,47 @@ def test_stop_decelerates_within_expected_steps(body: RobotBody, engine: FakeSim
     body.step(DT_S)
 
     assert engine.velocities[-1].linear_mm_s == 0.0
+
+
+def test_slowing_uses_deceleration_not_acceleration(
+    body: RobotBody, engine: FakeSimEnginePort
+) -> None:
+    _run_until_sent_linear(body, engine, Twist(MAX_FORWARD_MM_S, 0.0), MAX_FORWARD_MM_S)
+    body.command_velocity(Twist(MAX_FORWARD_MM_S / 2, 0.0))
+    body.step(DT_S)
+
+    assert engine.velocities[-1].linear_mm_s == pytest.approx(
+        MAX_FORWARD_MM_S - LINEAR_DECELERATION_MM_S2 * DT_S
+    )
+
+
+def test_emergency_stop_ramps_at_emergency_deceleration(
+    body: RobotBody, engine: FakeSimEnginePort
+) -> None:
+    _run_until_sent_linear(body, engine, Twist(MAX_FORWARD_MM_S, 0.0), MAX_FORWARD_MM_S)
+    body.emergency_stop()
+    body.step(DT_S)
+
+    assert engine.velocities[-1].linear_mm_s == pytest.approx(
+        MAX_FORWARD_MM_S - EMERGENCY_DECELERATION_MM_S2 * DT_S
+    )
+    emergency_steps = math.ceil(MAX_FORWARD_MM_S / EMERGENCY_DECELERATION_MM_S2 / DT_S)
+    for _ in range(emergency_steps - 1):
+        body.step(DT_S)
+    assert engine.velocities[-1].linear_mm_s == 0.0
+
+
+def test_command_after_emergency_stop_uses_normal_ramp_again(
+    body: RobotBody, engine: FakeSimEnginePort
+) -> None:
+    _run_until_sent_linear(body, engine, Twist(MAX_FORWARD_MM_S, 0.0), MAX_FORWARD_MM_S)
+    body.emergency_stop()
+    body.command_velocity(Twist(0.0, 0.0))
+    body.step(DT_S)
+
+    assert engine.velocities[-1].linear_mm_s == pytest.approx(
+        MAX_FORWARD_MM_S - LINEAR_DECELERATION_MM_S2 * DT_S
+    )
 
 
 def test_odometry_distance_after_constant_twist(body: RobotBody, engine: FakeSimEnginePort) -> None:

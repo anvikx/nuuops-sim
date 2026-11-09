@@ -111,3 +111,19 @@ def test_state_history_does_not_grow():
     model = build([WALKER])
     run(model, 20)
     assert len(model._crowd.peds.ped_states) == 0
+
+
+def test_wall_shorter_than_sampling_step_still_repels():
+    # pysocialforce samples int(length_m * 10) points per wall. A 29.6 mm wall gave
+    # 0 points, and np.vstack then failed on the empty array.
+    short_wall_mm = np.array([[5000.0, 3000.0, 5029.6, 3000.0], [5000.0, 4000.0, 7000.0, 4000.0]])
+    model = build([WALKER], walls=short_wall_mm)
+    run(model, 5)
+
+
+def test_wall_of_one_sample_is_not_lost():
+    # A 150 mm wall gave int(1.5) = 1 point, so its second end point was lost.
+    wall_mm = np.array([[5000.0, 2000.0, 5150.0, 2000.0]])
+    model = build([WALKER], walls=wall_mm)
+    lines = model._crowd.get_obstacles()
+    assert len(lines[0]) >= 2

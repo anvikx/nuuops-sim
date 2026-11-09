@@ -3,7 +3,7 @@ import dataclasses
 import numpy as np
 import pytest
 
-from nuuops_sim.model import Goal, Pose, WorldModel
+from nuuops_sim.model import Goal, Pose, Route, WorldModel
 
 
 def make_world(line_segments_mm=None, points_mm=None):
@@ -51,3 +51,12 @@ def test_bad_shapes_rejected():
 def test_fields_are_immutable():
     with pytest.raises(dataclasses.FrozenInstanceError):
         make_world().goals = ()
+
+
+def test_route_lookup_and_unknown_route_names_the_known_ones():
+    route = Route("loop", ("A", "B"))
+    world = dataclasses.replace(make_world(), routes=(route,))
+
+    assert world.route("loop") is route
+    with pytest.raises(KeyError, match=r"unknown route 'Z'.*'loop'"):
+        world.route("Z")

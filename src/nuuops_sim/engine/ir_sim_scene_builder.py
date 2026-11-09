@@ -5,10 +5,10 @@ from numpy.typing import NDArray
 
 from nuuops_sim.engine.ir_sim_scene import IRSimScene
 from nuuops_sim.engine.ir_sim_units import MM_PER_M, deg_to_rad, mm_to_m
-from nuuops_sim.model import LaserSpec, Pose, RobotBodySpec, WorldModel
+from nuuops_sim.model import MAP_POINT_CELL_MM, LaserSpec, Pose, RobotBodySpec, WorldModel
 
 STEP_TIME_S = 0.1
-POINT_CELL_SIZE_M = 0.01
+POINT_CELL_SIZE_M = mm_to_m(MAP_POINT_CELL_MM)
 QUIET_LOG_LEVEL = "CRITICAL"
 UNOBSTRUCTED_COLLISION_MODE = "unobstructed"
 LIDAR_SENSOR_NAME = "lidar2d"

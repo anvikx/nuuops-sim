@@ -16,6 +16,9 @@ ARRIVED_AT_POINT = "Arrived at point"
 FAILED_GOING_TO_GOAL = "Failed going to goal"
 # Vault arcl_commands.md, Error subtypes: the push carries this prefix, the Status text does not.
 ERROR = "Error:"
+# Vault arcl_commands.md:294 (tested): the robot answers an unreachable gotoPoint with this line.
+# It sends the same line for every point failure, the vault has no other tested wording.
+CANNOT_FIND_PATH = "Cannot find path"
 INTERRUPTED = "Interrupted:"
 STOPPING = "Stopping"
 STOPPED = "Stopped"
@@ -49,9 +52,25 @@ CHARGE_STATE_WORDS = {
     ChargeState.FLOAT: "Float",
 }
 
-# NuuOps ArclResponseParser.java:123-142 (queryMotors reply).
+# NuuOps ArclResponseParser.java:123-142 (queryMotors reply). Vault arcl_commands.md:731-738.
+# The user deferred the EStop wording, so the queryMotors lines below are unconfirmed.
+MOTORS_ENABLED = "Motors enabled"
 E_STOP_PRESSED = "EStop pressed"
 E_STOP_RELIEVED = "EStop relieved but motors still disabled"
+
+# Vault arcl_commands.md:755-765 (faultsGet). NuuOps ArclResponseParser.java:150-158 needs all
+# seven fields. The vault leaves <type> open, so the type word is unconfirmed.
+FAULT_ENTRY = "FaultList:"
+FAULT_TYPE_APPLICATION = "Fault_Application"
+END_OF_FAULT_LIST = "End of FaultList"
+
+# NuuOps ArclResponseParser.java:34-38 (oneLineStatus) and :186-193 (mapObjectInfo).
+# Vault arcl_commands.md:570-590 and :1541-1567 (both tested).
+BATTERY_STATE_OF_CHARGE = "StateOfCharge:"
+MAP_OBJECT_INFO_ENTRY = "MapObjectInfo:"
+MAP_OBJECT_COORDINATES = "MapObjectInfoCoord:"
+MAP_OBJECT_TYPE_GOAL = "Goal"
+END_OF_MAP_OBJECT_INFO = "End of MapObjectInfo"
 
 # NuuOps ArclResponseParser.java:86-110 and ArclCommand.java:55-56.
 GOAL_ENTRY = "Goal:"

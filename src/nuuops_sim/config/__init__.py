@@ -21,6 +21,7 @@ from nuuops_sim.config.robot_profile import RobotProfile
 from nuuops_sim.config.robot_profile_loader import RobotProfileLoader
 from nuuops_sim.config.scenario_loader import ScenarioLoader
 from nuuops_sim.config.scenario_spec import ScenarioSpec
+from nuuops_sim.config.scheduled_command import ScheduledCommand
 from nuuops_sim.config.scheduled_fault import ScheduledFault
 from nuuops_sim.config.sourced_float import SourcedFloat
 from nuuops_sim.config.unknown_profile_value_error import UnknownProfileValueError
@@ -50,6 +51,7 @@ __all__ = [
     "RobotProfileLoader",
     "ScenarioLoader",
     "ScenarioSpec",
+    "ScheduledCommand",
     "ScheduledFault",
     "SourcedFloat",
     "UnknownProfileValueError",

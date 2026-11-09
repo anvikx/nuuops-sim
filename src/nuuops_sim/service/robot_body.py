@@ -14,8 +14,24 @@ def _move_toward(current: float, target: float, max_change: float) -> float:
     return current + math.copysign(max_change, change)
 
 
+def _is_slowing(current: float, target: float) -> bool:
+    # Same sign and smaller magnitude, or to zero. A sign flip speeds up in the new direction.
+    return abs(target) < abs(current) and current * target >= 0.0
+
+
+def _ramped_axis(
+    current: float,
+    target: float,
+    acceleration: float,
+    deceleration: float,
+    dt_s: float,
+) -> float:
+    rate = deceleration if _is_slowing(current, target) else acceleration
+    return _move_toward(current, target, rate * dt_s)
+
+
 class RobotBody(BodyPort):
-    """Drive base: limits, own acceleration ramp, watchdog and dead reckoned odometry.
+    """Drive base: limits, own acceleration and deceleration ramp, watchdog, odometry.
 
     The body ramps itself so a stop takes the same time on any engine. The engine may
     ramp as well, which is harmless while its limits match the body spec.
@@ -35,6 +51,7 @@ class RobotBody(BodyPort):
         self._watchdog_timeout_s = watchdog_timeout_s
         self._target_twist = _ZERO_TWIST
         self._sent_twist = _ZERO_TWIST
+        self._is_emergency_stopping = False
         self._seconds_since_command_s = 0.0
         self._pose = _ORIGIN
         self._distance_mm = 0.0
@@ -43,9 +60,14 @@ class RobotBody(BodyPort):
     def command_velocity(self, twist: Twist) -> None:
         self._target_twist = self._clamped(twist)
         self._seconds_since_command_s = 0.0
+        self._is_emergency_stopping = False
 
     def stop(self) -> None:
         self._target_twist = _ZERO_TWIST
+
+    def emergency_stop(self) -> None:
+        self._target_twist = _ZERO_TWIST
+        self._is_emergency_stopping = True
 
     def odometry(self) -> Odometry:
         return Odometry(self._pose, self._measured_twist, self._distance_mm)
@@ -69,16 +91,25 @@ class RobotBody(BodyPort):
         return Twist(linear_mm_s, angular_deg_s)
 
     def _ramped(self, dt_s: float) -> Twist:
+        linear_deceleration_mm_s2 = (
+            self._body.emergency_deceleration_mm_s2
+            if self._is_emergency_stopping
+            else self._body.linear_deceleration_mm_s2
+        )
         return Twist(
-            _move_toward(
+            _ramped_axis(
                 self._sent_twist.linear_mm_s,
                 self._target_twist.linear_mm_s,
-                self._body.linear_acceleration_mm_s2 * dt_s,
+                self._body.linear_acceleration_mm_s2,
+                linear_deceleration_mm_s2,
+                dt_s,
             ),
-            _move_toward(
+            _ramped_axis(
                 self._sent_twist.angular_deg_s,
                 self._target_twist.angular_deg_s,
-                self._body.angular_acceleration_deg_s2 * dt_s,
+                self._body.angular_acceleration_deg_s2,
+                self._body.angular_deceleration_deg_s2,
+                dt_s,
             ),
         )
 

@@ -35,6 +35,9 @@ def make_body(*lasers: LaserSpec) -> RobotBodySpec:
         max_angular_velocity_deg_s=140.0,
         linear_acceleration_mm_s2=250.0,
         angular_acceleration_deg_s2=270.0,
+        linear_deceleration_mm_s2=300.0,
+        angular_deceleration_deg_s2=150.0,
+        emergency_deceleration_mm_s2=1300.0,
         lasers=lasers,
     )
 
