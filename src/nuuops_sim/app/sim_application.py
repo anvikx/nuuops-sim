@@ -1,0 +1,285 @@
+import asyncio
+import signal
+
+from nuuops_sim.api import ControlApi, ControlRouter
+from nuuops_sim.app.robot_builder import RobotBuilder
+from nuuops_sim.app.robot_parts import RobotParts
+from nuuops_sim.app.run_mode import RunMode
+from nuuops_sim.app.sim_controller import SimController
+from nuuops_sim.app.sim_graph import SimGraph
+from nuuops_sim.app.sim_options import SimOptions
+from nuuops_sim.app.wall_clock import WallClock
+from nuuops_sim.config import (
+    RobotProfile,
+    RobotProfileLoader,
+    ScenarioLoader,
+    ScenarioSpec,
+)
+from nuuops_sim.importer.aria_map_importer import AriaMapImporter
+from nuuops_sim.importer.map_config_reader import MapConfigReader
+from nuuops_sim.log.run_log_writer import RunLogWriter
+from nuuops_sim.model import WorldModel
+from nuuops_sim.port.telemetry_port import TelemetryPort
+from nuuops_sim.protocol import (
+    ArclCommandExecutor,
+    ArclCommandParser,
+    ArclEventRelay,
+    ArclLineFormatter,
+    ArclServer,
+)
+from nuuops_sim.protocol.fiware_connection import FiwareConnection
+from nuuops_sim.protocol.fiware_entity_ids import FiwareEntityIds
+from nuuops_sim.protocol.ngsi_ld_http_client import NgsiLdHttpClient
+from nuuops_sim.protocol.sensor_entity_builder import SensorEntityBuilder
+from nuuops_sim.protocol.sensor_entity_writer import SensorEntityWriter
+from nuuops_sim.runtime import (
+    AfterSensorStepper,
+    CommandInbox,
+    FreeRunPacer,
+    Pacer,
+    RealTimePacer,
+    SeedSource,
+    SimClock,
+    SimRuntime,
+    TickParticipants,
+)
+from nuuops_sim.scenario.arcl_lines_in_order_evaluator import ArclLinesInOrderEvaluator
+from nuuops_sim.scenario.scenario_result import ScenarioResult
+from nuuops_sim.scenario.scenario_runner import ScenarioRunner
+from nuuops_sim.scenario.scripted_command_player import ScriptedCommandPlayer
+from nuuops_sim.scenario.scripted_scenario_hooks import ScriptedScenarioHooks
+from nuuops_sim.scenario.scripted_wire_tap import ScriptedWireTap
+from nuuops_sim.service import (
+    PeopleModel,
+    PersonPlan,
+)
+
+PROFILES_DIR_NAME = "profiles"
+MAPS_DIR_NAME = "maps"
+RUNS_DIR_NAME = "runs"
+PROFILE_SUFFIX = ".yaml"
+MAP_SUFFIX = ".map"
+RUN_LOG_SUFFIX = ".jsonl"
+HALF = 0.5
+NO_ELAPSED_TIME_S = 0.0
+# Neither value is in the map or the profile, so they are assumed (see AGENTS.md on sources).
+ASSUMED_LASER_RANGE_NOISE_STD_MM = 10.0
+ASSUMED_LASER_DROPOUT_RATIO = 0.0
+ASSUMED_PERSON_RADIUS_MM = 250.0
+
+
+class SimApplication:
+    """Composition root: the only class that builds objects. Builds from one scenario file,
+    runs it and returns the check result.
+
+    Object graph (arrows point from the user to the used):
+
+        ArclServer -> CommandInbox -> SimRuntime tick loop
+        ArclCommandExecutor -> NavigationController -> RobotBody -> IRSimEngine
+        DockingController -> NavigationController, RobotTelemetrySource -> DockingController
+        ScriptedScenarioHooks -> ScenarioRunner + ScriptedCommandPlayer -> CommandInbox
+        ArclEventRelay listens to NavigationController and DockingController
+    """
+
+    def __init__(self, options: SimOptions) -> None:
+        self._options = options
+        self._control_bound_port: int | None = None
+
+    async def run(self) -> ScenarioResult:
+        """Start the servers, run the tick loop, and always stop them and close the log."""
+        graph = self._build()
+        loop = asyncio.get_running_loop()
+        # docker stop sends SIGTERM: stop the tick loop so the finally block closes everything.
+        loop.add_signal_handler(signal.SIGTERM, graph.runtime.stop)
+        try:
+            await self._start(graph)
+            await graph.runtime.run()
+        finally:
+            loop.remove_signal_handler(signal.SIGTERM)
+            await self._stop(graph)
+        return graph.scenario_runner.result()
+
+    @property
+    def control_bound_port(self) -> int | None:
+        """The port the control API listens on, or None while it is off or not started."""
+        return self._control_bound_port
+
+    async def _start(self, graph: SimGraph) -> None:
+        await graph.server.start()
+        if graph.control_api is not None:
+            await graph.control_api.start()
+            self._control_bound_port = graph.control_api.bound_port
+        if graph.entity_writer is not None:
+            graph.entity_writer.start()
+        self._prepare_first_snapshot(graph)
+        if self._options.is_paused_at_start:
+            graph.runtime.pause()
+
+    async def _stop(self, graph: SimGraph) -> None:
+        if graph.entity_writer is not None:
+            await graph.entity_writer.stop()
+        if graph.control_api is not None:
+            await graph.control_api.stop()
+        await graph.server.stop()
+        graph.run_log.close()
+
+    def _prepare_first_snapshot(self, graph: SimGraph) -> None:
+        # snapshot() raises before the first telemetry step, and a client status command can
+        # reach it in tick 1 step 3, before any after-sensor step. SimRuntime has no hook for
+        # this, so the scan is primed here and again by SimRuntime (the second prime at the
+        # same stamp only redraws noise, deterministically).
+        graph.sensors.prime(0)
+        graph.telemetry_source.step(NO_ELAPSED_TIME_S)
+
+    def _build(self) -> SimGraph:
+        options = self._options
+        spec = ScenarioLoader().load(options.scenario_path)
+        map_path = options.root_dir / MAPS_DIR_NAME / f"{spec.map_name}{MAP_SUFFIX}"
+        profile_path = (
+            options.root_dir / PROFILES_DIR_NAME / (f"{spec.robot_profile_name}{PROFILE_SUFFIX}")
+        )
+        profile = RobotProfileLoader().load(profile_path, MapConfigReader().read(map_path))
+        world = AriaMapImporter().load(map_path)
+        return self._build_graph(spec, profile, world)
+
+    def _build_graph(
+        self, spec: ScenarioSpec, profile: RobotProfile, world: WorldModel
+    ) -> SimGraph:
+        clock = SimClock()
+        seeds = SeedSource(spec.seed)
+        robot = RobotBuilder(seeds, clock).build(world, profile, spec.to_pose())
+        people = self._build_people(spec, world, seeds)
+
+        inbox = CommandInbox()
+        server = self._build_server(inbox)
+        formatter = ArclLineFormatter()
+        executor = ArclCommandExecutor(
+            robot.navigation, robot.telemetry_source, world, server, formatter
+        )
+        self._relay_events(robot, server, formatter)
+
+        runner, hooks = self._build_scenario(spec, robot, server, formatter, inbox)
+        entity_writer = self._build_entity_writer(robot.telemetry_source)
+        participants = TickParticipants(
+            inbox,
+            executor,
+            people,
+            robot.navigation,
+            robot.body,
+            robot.engine,
+            robot.sensors,
+            server,
+            self._after_sensor_steppers(robot, entity_writer),
+        )
+        run_log = self._open_run_log(spec)
+        runtime = SimRuntime(clock, self._build_pacer(), participants, hooks, run_log)
+        control_api = self._build_control_api(spec, runtime, clock, runner, run_log)
+        return SimGraph(
+            runtime,
+            server,
+            runner,
+            run_log,
+            robot.sensors,
+            robot.telemetry_source,
+            entity_writer,
+            control_api,
+        )
+
+    def _build_people(
+        self, spec: ScenarioSpec, world: WorldModel, seeds: SeedSource
+    ) -> PeopleModel:
+        plans = tuple(
+            PersonPlan(
+                person.id,
+                person.start.x_mm,
+                person.start.y_mm,
+                person.goal.x_mm,
+                person.goal.y_mm,
+                person.group,
+            )
+            for person in spec.people
+        )
+        return PeopleModel(
+            plans, world.line_segments_mm, seeds.random_for("people"), ASSUMED_PERSON_RADIUS_MM
+        )
+
+    def _build_server(self, inbox: CommandInbox) -> ArclServer:
+        options = self._options
+        return ArclServer(options.arcl_host, options.arcl_port, options.arcl_password, inbox)
+
+    def _relay_events(
+        self, robot: RobotParts, server: ArclServer, formatter: ArclLineFormatter
+    ) -> None:
+        # Navigation events come from two sources: the controller and the docking states.
+        relay = ArclEventRelay(server, formatter)
+        robot.navigation.add_listener(relay)
+        robot.docking.add_listener(relay)
+
+    def _build_scenario(
+        self,
+        spec: ScenarioSpec,
+        robot: RobotParts,
+        server: ArclServer,
+        formatter: ArclLineFormatter,
+        inbox: CommandInbox,
+    ) -> tuple[ScenarioRunner, ScriptedScenarioHooks]:
+        evaluators = [
+            ArclLinesInOrderEvaluator(f"arcl_lines_in_order[{index}]", check)
+            for index, check in enumerate(spec.checks)
+        ]
+        for evaluator in evaluators:
+            server.add_line_listener(evaluator)
+        runner = ScenarioRunner(
+            spec.name, spec.faults, server, robot.sensors, robot.navigation, evaluators
+        )
+        player = ScriptedCommandPlayer(spec.commands, ArclCommandParser(), inbox)
+        if self._options.mode is RunMode.FREE_RUN:
+            tap = ScriptedWireTap(formatter, evaluators)
+            robot.navigation.add_listener(tap)
+            robot.docking.add_listener(tap)
+        return runner, ScriptedScenarioHooks(runner, player)
+
+    def _after_sensor_steppers(
+        self, robot: RobotParts, entity_writer: SensorEntityWriter | None
+    ) -> tuple[AfterSensorStepper, ...]:
+        steppers: list[AfterSensorStepper] = [robot.docking, robot.telemetry_source]
+        # Orion-LD writer is opt in (--orion-url). It reads the snapshot, so it runs last.
+        if entity_writer is not None:
+            steppers.append(entity_writer)
+        return tuple(steppers)
+
+    def _build_control_api(
+        self,
+        spec: ScenarioSpec,
+        runtime: SimRuntime,
+        clock: SimClock,
+        runner: ScenarioRunner,
+        run_log: RunLogWriter,
+    ) -> ControlApi | None:
+        options = self._options
+        if options.control_port is None:
+            return None
+        controller = SimController(spec.name, options.mode, runtime, clock, runner, run_log)
+        return ControlApi(options.control_host, options.control_port, ControlRouter(controller))
+
+    def _build_entity_writer(self, telemetry: TelemetryPort) -> SensorEntityWriter | None:
+        orion_url = self._options.orion_url
+        if orion_url is None:
+            return None
+        client = NgsiLdHttpClient(FiwareConnection(base_url=orion_url))
+        builder = SensorEntityBuilder(FiwareEntityIds())
+        return SensorEntityWriter(telemetry, builder, client, WallClock().now)
+
+    def _build_pacer(self) -> Pacer:
+        if self._options.mode is RunMode.REAL_TIME:
+            return RealTimePacer()
+        return FreeRunPacer()
+
+    def _open_run_log(self, spec: ScenarioSpec) -> RunLogWriter:
+        path = self._options.run_log_path or (
+            self._options.root_dir / RUNS_DIR_NAME / f"{spec.name}{RUN_LOG_SUFFIX}"
+        )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        run_log = RunLogWriter(path)
+        run_log.open({"scenario": spec.name, "seed": spec.seed, "mode": self._options.mode.value})
+        return run_log

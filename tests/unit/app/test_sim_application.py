@@ -1,0 +1,94 @@
+import asyncio
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from nuuops_sim.app.run_mode import RunMode
+from nuuops_sim.app.sim_application import SimApplication
+from nuuops_sim.app.sim_options import SimOptions
+from nuuops_sim.runtime.sim_runtime import SimRuntime
+from nuuops_sim.scenario.scenario_result import ScenarioResult
+
+REPO = Path(__file__).resolve().parents[3]
+LOGIN_SECRET = "secret"  # noqa: S105
+UNREACHABLE_ORION_URL = "http://127.0.0.1:9"
+TICK_FAILURE = "tick failed"
+
+
+@pytest.fixture
+def root_dir(tmp_path: Path) -> Path:
+    """Shipped profiles and map, but run logs go to a temporary root."""
+    (tmp_path / "profiles").symlink_to(REPO / "profiles")
+    (tmp_path / "maps").symlink_to(REPO / "maps")
+    return tmp_path
+
+
+def _run(options: SimOptions) -> ScenarioResult:
+    return asyncio.run(SimApplication(options).run())
+
+
+def _options(root_dir: Path, scenario: str, run_log: Path | None = None) -> SimOptions:
+    return SimOptions(
+        scenario_path=REPO / "scenarios" / f"{scenario}.yaml",
+        root_dir=root_dir,
+        mode=RunMode.FREE_RUN,
+        arcl_host="127.0.0.1",
+        arcl_port=0,
+        arcl_password=LOGIN_SECRET,
+        run_log_path=run_log,
+    )
+
+
+def test_goto_arrive_passes_in_free_run(root_dir: Path) -> None:
+    result = _run(_options(root_dir, "goto-arrive"))
+
+    assert result.exit_code() == 0
+
+
+def test_unreachable_orion_does_not_fail_or_change_the_run(root_dir: Path) -> None:
+    plain, with_orion = root_dir / "plain.jsonl", root_dir / "orion.jsonl"
+    options = _options(root_dir, "goto-arrive", with_orion)
+
+    _run(_options(root_dir, "goto-arrive", plain))
+    result = _run(replace(options, orion_url=UNREACHABLE_ORION_URL))
+
+    assert result.exit_code() == 0
+    assert plain.read_text() == with_orion.read_text()
+
+
+def test_same_seed_gives_identical_run_logs(root_dir: Path) -> None:
+    first, second = root_dir / "first.jsonl", root_dir / "second.jsonl"
+
+    _run(_options(root_dir, "goto-arrive", first))
+    _run(_options(root_dir, "goto-arrive", second))
+
+    assert first.read_text() == second.read_text()
+
+
+def test_tick_exception_still_closes_the_run_log(
+    root_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_log = root_dir / "failed.jsonl"
+
+    def fail_tick(*_: object) -> None:
+        raise RuntimeError(TICK_FAILURE)
+
+    monkeypatch.setattr(SimRuntime, "_tick", fail_tick)
+
+    with pytest.raises(RuntimeError, match=TICK_FAILURE):
+        _run(_options(root_dir, "goto-arrive", run_log))
+
+    assert run_log.exists()
+
+
+def test_stop_interrupts_goto_passes_in_free_run(root_dir: Path) -> None:
+    result = _run(_options(root_dir, "stop-interrupts-goto"))
+
+    assert result.exit_code() == 0
+
+
+def test_people_cross_path_passes_in_free_run(root_dir: Path) -> None:
+    result = _run(_options(root_dir, "people-cross-path"))
+
+    assert result.exit_code() == 0

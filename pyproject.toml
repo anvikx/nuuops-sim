@@ -4,6 +4,9 @@ version = "0.1.0"
 requires-python = ">=3.13,<3.14"
 dependencies = ["ir-sim", "pysocialforce", "numpy", "scikit-image", "pydantic", "pyyaml"]
 
+[project.scripts]
+nuuops-sim = "nuuops_sim.app.main:main"
+
 [build-system]
 requires = ["uv_build>=0.12,<0.13"]
 build-backend = "uv_build"
@@ -142,6 +145,9 @@ source_modules = [
     "nuuops_sim.protocol", "nuuops_sim.runtime", "nuuops_sim.scenario", "nuuops_sim.service",
 ]
 forbidden_modules = ["irsim", "mujoco"]
+# The app builds the engine adapter, so it reaches irsim through nuuops_sim.engine. Only direct
+# imports break the rule.
+allow_indirect_imports = true
 
 # ---------------------------------------------------------------- tests
 [tool.pytest.ini_options]

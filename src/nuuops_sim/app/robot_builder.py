@@ -1,0 +1,116 @@
+import math
+
+from nuuops_sim.app.robot_parts import RobotParts
+from nuuops_sim.config import RobotProfile
+from nuuops_sim.engine import IRSimEngine
+from nuuops_sim.model import Pose, RobotBodySpec, WorldModel
+from nuuops_sim.runtime import SeedSource, SimClock
+from nuuops_sim.service import (
+    BatteryModel,
+    DockingController,
+    EnvironmentModel,
+    GlobalPlanner,
+    LaserHitMapper,
+    LaserNoiseModel,
+    LaserSensor,
+    LocalizationScoreModel,
+    NavigationController,
+    NavigationPlanner,
+    OccupancyGrid,
+    PathFollower,
+    RobotBody,
+    RobotSensors,
+    RobotTelemetrySource,
+    StaticMapRayCaster,
+    StoppingDistanceModel,
+    rules_from_profile,
+)
+
+HALF = 0.5
+# Neither value is in the map or the profile, so they are assumed (see AGENTS.md on sources).
+ASSUMED_LASER_RANGE_NOISE_STD_MM = 10.0
+ASSUMED_LASER_DROPOUT_RATIO = 0.0
+
+
+class RobotBuilder:
+    """Builds the robot objects of one run: engine, body, sensors, navigation, docking."""
+
+    def __init__(self, seeds: SeedSource, clock: SimClock) -> None:
+        self._seeds = seeds
+        self._clock = clock
+
+    def build(self, world: WorldModel, profile: RobotProfile, start_pose: Pose) -> RobotParts:
+        body_spec = profile.to_body_spec()
+        engine = IRSimEngine()
+        engine.reset(world, body_spec, start_pose)
+        body = RobotBody(engine, body_spec, profile.watchdog_timeout_s.require("watchdog"))
+        sensors = self._build_sensors(world, body_spec, engine)
+        navigation = self._build_navigation(profile, world, body_spec, body, sensors)
+        battery = BatteryModel(profile.low_charge_warning_percent.require("low_charge_warning"))
+        docking = DockingController(navigation, world.docks, battery, self._clock.now_us)
+        telemetry_source = RobotTelemetrySource(
+            navigation,
+            body,
+            sensors,
+            battery,
+            docking,
+            EnvironmentModel(self._seeds.random_for("environment")),
+        )
+        return RobotParts(engine, body, sensors, navigation, battery, docking, telemetry_source)
+
+    def _build_sensors(
+        self, world: WorldModel, body_spec: RobotBodySpec, engine: IRSimEngine
+    ) -> RobotSensors:
+        lasers = {
+            laser.name: LaserSensor(
+                laser,
+                engine,
+                LaserNoiseModel(
+                    ASSUMED_LASER_RANGE_NOISE_STD_MM,
+                    ASSUMED_LASER_DROPOUT_RATIO,
+                    self._seeds.random_for(f"laser:{laser.name}"),
+                ),
+            )
+            for laser in body_spec.lasers
+        }
+        score_model = LocalizationScoreModel(StaticMapRayCaster(world))
+        return RobotSensors(lasers, score_model, engine)
+
+    def _build_navigation(
+        self,
+        profile: RobotProfile,
+        world: WorldModel,
+        body_spec: RobotBodySpec,
+        body: RobotBody,
+        sensors: RobotSensors,
+    ) -> NavigationController:
+        laser_names = tuple(laser.name for laser in body_spec.lasers)
+        planner = NavigationPlanner(
+            world,
+            GlobalPlanner(OccupancyGrid(world, self._inflation_radius_mm(body_spec))),
+            LaserHitMapper(sensors, body_spec.lasers),
+        )
+        return NavigationController(
+            planner,
+            PathFollower(body_spec, sensors, laser_names, self._stopping_model(profile, body_spec)),
+            body,
+            sensors,
+            rules_from_profile(profile),
+            self._clock.now_us,
+        )
+
+    def _stopping_model(
+        self, profile: RobotProfile, body_spec: RobotBodySpec
+    ) -> StoppingDistanceModel:
+        return StoppingDistanceModel(
+            profile.front_clearance_mm.require("front_clearance"),
+            profile.front_padding_at_slow_speed_mm.require("front_padding_at_slow_speed"),
+            profile.front_padding_at_fast_speed_mm.require("front_padding_at_fast_speed"),
+            profile.slow_speed_mm_s.require("slow_speed"),
+            profile.fast_speed_mm_s.require("fast_speed"),
+            body_spec.linear_deceleration_mm_s2,
+        )
+
+    def _inflation_radius_mm(self, body_spec: RobotBodySpec) -> float:
+        # Circumscribed radius, so the robot fits at any heading (see OccupancyGrid).
+        return HALF * math.hypot(body_spec.footprint_length_mm, body_spec.footprint_width_mm)

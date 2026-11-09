@@ -1,0 +1,24 @@
+from dataclasses import dataclass
+
+from nuuops_sim.engine import IRSimEngine
+from nuuops_sim.service import (
+    BatteryModel,
+    DockingController,
+    NavigationController,
+    RobotBody,
+    RobotSensors,
+    RobotTelemetrySource,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class RobotParts:
+    """The robot side of the graph: body, sensing, navigation and the state derived from them."""
+
+    engine: IRSimEngine
+    body: RobotBody
+    sensors: RobotSensors
+    navigation: NavigationController
+    battery: BatteryModel
+    docking: DockingController
+    telemetry_source: RobotTelemetrySource
