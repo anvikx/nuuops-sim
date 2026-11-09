@@ -246,6 +246,8 @@ class SimApplication:
         self, robot: RobotParts, entity_writer: SensorEntityWriter | None
     ) -> tuple[AfterSensorStepper, ...]:
         steppers: list[AfterSensorStepper] = [robot.docking, robot.telemetry_source]
+        if robot.planned_path_view is not None:
+            steppers.append(robot.planned_path_view)
         # Orion-LD writer is opt in (--orion-url). It reads the snapshot, so it runs last.
         if entity_writer is not None:
             steppers.append(entity_writer)

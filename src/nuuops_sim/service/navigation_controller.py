@@ -96,6 +96,13 @@ class NavigationController(NavigationPort, NavigationFaultTarget):
         return self._activity_target_name
 
     @property
+    def planned_waypoints_mm(self) -> tuple[tuple[float, float], ...]:
+        """The path of the current goto leg. Empty when no goto runs."""
+        if self._run is None:
+            return ()
+        return self._run.path.waypoints_mm
+
+    @property
     def e_stop_state(self) -> EStopState:
         return EStopState.PRESSED if self._is_estopped else EStopState.RELEASED
 

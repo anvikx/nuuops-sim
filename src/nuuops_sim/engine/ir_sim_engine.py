@@ -5,7 +5,11 @@ import numpy as np
 from numpy.typing import NDArray
 
 from nuuops_sim.engine.ir_sim_scene import IRSimScene
-from nuuops_sim.engine.ir_sim_scene_builder import STEP_TIME_S, IRSimSceneBuilder
+from nuuops_sim.engine.ir_sim_scene_builder import (
+    STEP_TIME_S,
+    TRAIL_STATE_COUNT,
+    IRSimSceneBuilder,
+)
 from nuuops_sim.engine.ir_sim_units import MM_PER_M, deg_to_rad, m_to_mm, mm_to_m, rad_to_deg
 from nuuops_sim.engine.obstacle_teleporter import ObstacleTeleporter
 from nuuops_sim.model import (
@@ -72,8 +76,20 @@ class IRSimEngine(SimEnginePort):
             [self._commanded_linear_m_s, self._commanded_angular_rad_s],
             action_id=scene.robot.id,
         )
+        # IR-SIM keeps every past state for the trail and never drops one.
+        del scene.robot.trajectory[:-TRAIL_STATE_COUNT]
         # No-op when headless. The pause blocks the event loop, so it stays short.
         scene.irsim_environment.render(RENDER_PAUSE_S)
+
+    def show_planned_path(self, waypoints_mm: Sequence[tuple[float, float]]) -> None:
+        """Draws the path in the window from the next render. Headless it does nothing."""
+        path_line = self._require_scene().planned_path_line
+        if path_line is None:
+            return
+        path_line.set_data(
+            [mm_to_m(x_mm) for x_mm, _ in waypoints_mm],
+            [mm_to_m(y_mm) for _, y_mm in waypoints_mm],
+        )
 
     def true_pose(self) -> Pose:
         state = self._require_scene().robot.state

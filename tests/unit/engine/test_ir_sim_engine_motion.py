@@ -9,6 +9,7 @@ TARGET_MM_S = 300.0
 ACCELERATION_MM_S2 = 250.0
 RAMP_TICKS = 12
 RUN_TICKS = 20
+TRAIL_BOUND = 5
 
 
 def run_ticks(engine: IRSimEngine, tick_count: int) -> None:
@@ -57,3 +58,13 @@ def test_robot_keeps_moving_after_touching_a_wall():
 def test_methods_fail_before_reset():
     with pytest.raises(RuntimeError, match="reset"):
         IRSimEngine().true_pose()
+
+
+def test_trail_history_stays_bounded(engine, monkeypatch):
+    # IR-SIM appends one state per step and never drops any, so a long run would grow
+    # without end.
+    monkeypatch.setattr("nuuops_sim.engine.ir_sim_engine.TRAIL_STATE_COUNT", TRAIL_BOUND)
+    engine.set_body_velocity(Twist(linear_mm_s=TARGET_MM_S, angular_deg_s=0.0))
+    run_ticks(engine, RUN_TICKS)
+
+    assert len(engine._require_scene().robot.trajectory) == TRAIL_BOUND

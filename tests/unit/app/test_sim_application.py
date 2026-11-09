@@ -2,11 +2,14 @@ import asyncio
 from dataclasses import replace
 from pathlib import Path
 
+import matplotlib
 import pytest
+from matplotlib import pyplot
 
 from nuuops_sim.app.run_mode import RunMode
 from nuuops_sim.app.sim_application import SimApplication
 from nuuops_sim.app.sim_options import SimOptions
+from nuuops_sim.engine import IRSimEngine, RenderMode
 from nuuops_sim.runtime.sim_runtime import SimRuntime
 from nuuops_sim.scenario.scenario_result import ScenarioResult
 
@@ -92,3 +95,26 @@ def test_people_cross_path_passes_in_free_run(root_dir: Path) -> None:
     result = _run(_options(root_dir, "people-cross-path"))
 
     assert result.exit_code() == 0
+
+
+@pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
+def test_window_shows_the_planned_path(root_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    matplotlib.use("Agg")
+    shown_paths: list[tuple[tuple[float, float], ...]] = []
+
+    def record(_engine: IRSimEngine, waypoints_mm: tuple[tuple[float, float], ...]) -> None:
+        shown_paths.append(tuple(waypoints_mm))
+
+    monkeypatch.setattr(IRSimEngine, "show_planned_path", record)
+    # goto-arrive starts at the dock approach, so the path starts there too.
+    options = replace(_options(root_dir, "goto-arrive"), render_mode=RenderMode.WINDOW)
+
+    try:
+        result = _run(options)
+    finally:
+        pyplot.close("all")
+
+    assert result.exit_code() == 0
+    goto_paths = [path for path in shown_paths if path]
+    assert goto_paths
+    assert goto_paths[0][0] == (5892.0, -2549.0)

@@ -2,6 +2,7 @@ import numpy as np
 from irsim.env import EnvBase
 from irsim.world import ObjectBase, ObstacleMap
 from matplotlib import pyplot
+from matplotlib.lines import Line2D
 from numpy.typing import NDArray
 
 from nuuops_sim.engine.ir_sim_scene import IRSimScene
@@ -26,6 +27,16 @@ IRSIM_KEYBOARD_HANDLER_IDS = (
     "_mpl_close_cid",
 )
 STATIC_KINEMATICS = {"name": "static"}
+# 5 minutes at 10 steps per second. The engine also drops older states, see IRSimEngine.step.
+TRAIL_STATE_COUNT = 3000
+# IR-SIM reads the trail width in metres, its 1 m default hides the map under the trail.
+TRAIL_WIDTH_M = 0.06
+TRAIL_COLOR = "tab:gray"
+PLANNED_PATH_LABEL = "Planned path"
+PLANNED_PATH_COLOR = "tab:orange"
+PLANNED_PATH_STYLE = "--"
+# Over the map and the trail, under the robot.
+PLANNED_PATH_ZORDER = 1
 
 
 def _lidar_options(laser: LaserSpec) -> dict[str, object]:
@@ -70,11 +81,15 @@ class IRSimSceneBuilder:
         irsim_environment.add_objects(self._map_objects(irsim_environment, world))
         robot = self._robot(irsim_environment, body, start)
         irsim_environment.add_object(robot)
-        if not is_headless:
-            self._prepare_window(irsim_environment, world)
-        return IRSimScene(irsim_environment=irsim_environment, robot=robot)
+        if is_headless:
+            return IRSimScene(irsim_environment=irsim_environment, robot=robot)
+        return IRSimScene(
+            irsim_environment=irsim_environment,
+            robot=robot,
+            planned_path_line=self._prepare_window(irsim_environment, world),
+        )
 
-    def _prepare_window(self, irsim_environment: EnvBase, world: WorldModel) -> None:
+    def _prepare_window(self, irsim_environment: EnvBase, world: WorldModel) -> Line2D:
         # IR-SIM keys pause, reset or quit its world behind the sim, so the robot would freeze
         # or jump while the sim clock runs on. Our own keyboard drives through navigation.
         self._detach_irsim_keys(irsim_environment)
@@ -86,6 +101,16 @@ class IRSimSceneBuilder:
         MapOverlay().draw(axes, world)
         axes.set_xlim(mm_to_m(world.min_corner_mm[0]), mm_to_m(world.max_corner_mm[0]))
         axes.set_ylim(mm_to_m(world.min_corner_mm[1]), mm_to_m(world.max_corner_mm[1]))
+
+        (planned_path_line,) = axes.plot(
+            [],
+            [],
+            PLANNED_PATH_STYLE,
+            color=PLANNED_PATH_COLOR,
+            label=PLANNED_PATH_LABEL,
+            zorder=PLANNED_PATH_ZORDER,
+        )
+        return planned_path_line
 
     def _detach_irsim_keys(self, irsim_environment: EnvBase) -> None:
         # close() only stops the pynput listener. Matplotlib holds the handlers weakly, so
@@ -153,4 +178,10 @@ class IRSimSceneBuilder:
                 deg_to_rad(body.angular_acceleration_deg_s2),
             ],
             sensors=[_lidar_options(laser) for laser in body.lasers],
+            plot={
+                "show_trajectory": True,
+                "keep_traj_length": TRAIL_STATE_COUNT,
+                "traj_width": TRAIL_WIDTH_M,
+                "traj_color": TRAIL_COLOR,
+            },
         )

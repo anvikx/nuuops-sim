@@ -1,5 +1,6 @@
 import math
 
+from nuuops_sim.app.planned_path_view import PlannedPathView
 from nuuops_sim.app.robot_parts import RobotParts
 from nuuops_sim.config import RobotProfile
 from nuuops_sim.engine import IRSimEngine, IRSimSceneBuilder, KeyboardDriveInput, RenderMode
@@ -65,6 +66,9 @@ class RobotBuilder:
             if keyboard is None
             else self._build_manual_driver(profile, body_spec, navigation, sensors, keyboard)
         )
+        planned_path_view = (
+            PlannedPathView(navigation, engine) if self._render_mode is RenderMode.WINDOW else None
+        )
         return RobotParts(
             engine,
             body,
@@ -74,6 +78,7 @@ class RobotBuilder:
             docking,
             telemetry_source,
             manual_driver,
+            planned_path_view,
         )
 
     def _build_sensors(

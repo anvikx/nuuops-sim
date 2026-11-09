@@ -69,6 +69,21 @@ def test_goto_arrives_with_heading_aligned() -> None:
     assert rig.controller.activity is RobotActivity.ARRIVED
 
 
+def test_planned_path_is_known_only_while_a_goto_runs() -> None:
+    # The sim window draws this path, so a stale one after arrival would mislead the viewer.
+    rig = make_rig()
+    assert rig.controller.planned_waypoints_mm == ()
+
+    rig.controller.go_to_goal("Near")
+
+    waypoints_mm = rig.controller.planned_waypoints_mm
+    assert waypoints_mm[-1] == pytest.approx((GOAL_NEAR.pose.x_mm, GOAL_NEAR.pose.y_mm))
+
+    rig.run_until(Arrived, TRAVEL_LIMIT_S)
+
+    assert rig.controller.planned_waypoints_mm == ()
+
+
 def test_goto_reports_activity_while_driving() -> None:
     rig = make_rig()
 

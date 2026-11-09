@@ -9,13 +9,14 @@ from matplotlib.collections import PathCollection
 from matplotlib.patches import Polygon
 
 from nuuops_sim.engine import IRSimEngine, IRSimSceneBuilder, KeyboardDriveInput, RenderMode
-from nuuops_sim.engine.ir_sim_scene_builder import STEP_TIME_S
+from nuuops_sim.engine.ir_sim_scene_builder import PLANNED_PATH_LABEL, STEP_TIME_S
 from nuuops_sim.model import Dock, ForbiddenArea, Goal, ManualDriveRequest, Pose, Twist, WorldModel
 
 START = Pose(0.0, 0.0, 0.0)
 CURVE = Twist(linear_mm_s=400.0, angular_deg_s=20.0)
 STEP_COUNT = 20
 IRSIM_KEYBOARD_CLOSE = "irsim.gui.keyboard_control.KeyboardControl.close"
+L_SHAPED_PATH_MM = ((0.0, 0.0), (1000.0, 0.0), (1000.0, 1000.0))
 
 
 @pytest.fixture(autouse=True)
@@ -110,6 +111,51 @@ def test_window_ignores_ir_sim_keys(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert len(kept_alive) == 1
     assert "Pause" not in scene.irsim_environment.status
+
+
+@pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
+def test_window_draws_the_trail() -> None:
+    engine = IRSimEngine(IRSimSceneBuilder(RenderMode.WINDOW))
+    engine.reset(make_world(), make_body(CENTRE_LASER), START)
+    for _ in range(STEP_COUNT):
+        engine.set_body_velocity(CURVE)
+        engine.step(STEP_TIME_S)
+
+    pose = engine.true_pose()
+    trail_ends = [
+        (line.get_xydata()[-1], len(line.get_xydata()))
+        for line in pyplot.gca().get_lines()
+        if len(line.get_xydata()) > 1
+    ]
+    assert any(
+        point_count > STEP_COUNT // 2 and end == pytest.approx((pose.x_mm / 1000, pose.y_mm / 1000))
+        for end, point_count in trail_ends
+    )
+
+
+def test_window_draws_the_planned_path() -> None:
+    engine = IRSimEngine(IRSimSceneBuilder(RenderMode.WINDOW))
+    engine.reset(make_world(), make_body(CENTRE_LASER), START)
+
+    engine.show_planned_path(L_SHAPED_PATH_MM)
+
+    (path_line,) = [
+        line for line in pyplot.gca().get_lines() if line.get_label() == PLANNED_PATH_LABEL
+    ]
+    assert path_line.get_xydata().tolist() == [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]]
+
+    engine.show_planned_path(())
+
+    assert len(path_line.get_xydata()) == 0
+
+
+def test_headless_ignores_the_planned_path() -> None:
+    engine = IRSimEngine(IRSimSceneBuilder(RenderMode.HEADLESS))
+    engine.reset(make_world(), make_body(CENTRE_LASER), START)
+
+    engine.show_planned_path(L_SHAPED_PATH_MM)
+
+    assert pyplot.get_fignums() == []
 
 
 def test_window_hands_its_keys_to_the_keyboard() -> None:

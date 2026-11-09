@@ -78,6 +78,8 @@ NuuOps can then read the goals and routes from the map and send goto, patrol, st
 * forbidden areas (red)
 * goals (blue stars) and docks (green squares), with their names
 * the robot, its laser rays, and the people
+* the robot trail (gray), the last 5 minutes of travel
+* the planned path of the running goto, point goto or patrol leg (orange dashes)
 
 The window needs a display, so it does not work in Docker. It adds about 25 ms to each tick.
 
