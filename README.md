@@ -394,4 +394,4 @@ runs/             run logs (made at run time)
 
 ## License
 
-No license is chosen yet. Until a `LICENSE` file is added, all rights are reserved.
+Copyright 2026 Anvik Oy. Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE).
