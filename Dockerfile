@@ -14,6 +14,8 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY src ./src
+# pyproject license-files: the project build fails without them.
+COPY LICENSE NOTICE ./
 RUN uv sync --frozen --no-dev --no-editable
 
 FROM python:3.13.9-slim-bookworm
