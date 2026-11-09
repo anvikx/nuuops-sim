@@ -1,0 +1,98 @@
+# Image tags checked with docker manifest inspect on 2026-11-09. Orion-LD and QuantumLeap are
+# amd64 only (Apple silicon runs them under emulation).
+name: nuuops-sim-fiware
+
+services:
+  # The simulator. Build context is the repo root. The password is passed from the host
+  # environment. Unset means the sim dev default, so set it outside local use.
+  sim:
+    build:
+      context: ..
+    image: nuuops-sim:0.1.0
+    environment:
+      - NUUOPS_SIM_ARCL_PASSWORD
+    ports:
+      - "127.0.0.1:7171:7171"
+    volumes:
+      - sim-runs:/app/runs
+
+  mongo:
+    image: mongo:4.4.29
+    command: --nojournal
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongo", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  orion-ld:
+    image: quay.io/fiware/orion-ld:1.5.1
+    # The image entrypoint already passes -multiservice (NuuOps sends fiware-service openiot).
+    command: -dbhost mongo -logLevel ERROR
+    depends_on:
+      mongo:
+        condition: service_healthy
+      context:
+        condition: service_started
+    ports:
+      - "127.0.0.1:1026:1026"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:1026/ngsi-ld/ex/v1/version"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Serves the JSON-LD context at http://context/ngsi-context.jsonld, the URL NuuOps and the sim send.
+  context:
+    image: httpd:2.4.66-alpine
+    volumes:
+      - ./context:/usr/local/apache2/htdocs:ro
+
+  cratedb:
+    image: crate:5.10.16
+    command: crate -Cdiscovery.type=single-node
+    volumes:
+      - crate-data:/data
+    ports:
+      - "127.0.0.1:4200:4200"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4200"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  quantumleap:
+    image: orchestracities/quantumleap:1.0.0
+    environment:
+      CRATE_HOST: cratedb
+      LOGLEVEL: ERROR
+    depends_on:
+      cratedb:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8668:8668"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8668/version"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # One shot. Creates the Orion-LD to QuantumLeap subscription, then exits.
+  subscribe:
+    image: curlimages/curl:8.11.1
+    entrypoint: ["/bin/sh", "/subscription/subscribe.sh"]
+    volumes:
+      - ./subscription:/subscription:ro
+    depends_on:
+      orion-ld:
+        condition: service_healthy
+      quantumleap:
+        condition: service_healthy
+    restart: "no"
+
+volumes:
+  mongo-data:
+  crate-data:
+  sim-runs:

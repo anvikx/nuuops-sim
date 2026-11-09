@@ -16,3 +16,11 @@ jobs:
       - run: uv run lint-imports
       - run: uv run python tools/check_structure.py src/nuuops_sim
       - run: uv run pytest
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t nuuops-sim:ci .
+      # free_run ends by itself and exits 0 only when every scenario check passes.
+      - run: docker run --rm nuuops-sim:ci --scenario scenarios/goto-arrive.yaml --mode free_run

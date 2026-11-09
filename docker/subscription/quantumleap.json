@@ -1,0 +1,20 @@
+{
+  "description": "Sensor and robot history into QuantumLeap",
+  "type": "Subscription",
+  "entities": [
+    {"type": "AirQualitySensor"},
+    {"type": "Microphone"},
+    {"type": "Robot"}
+  ],
+  "notification": {
+    "format": "normalized",
+    "endpoint": {
+      "uri": "http://quantumleap:8668/v2/notify",
+      "accept": "application/json",
+      "receiverInfo": [
+        {"key": "fiware-service", "value": "openiot"},
+        {"key": "fiware-servicepath", "value": "/"}
+      ]
+    }
+  }
+}

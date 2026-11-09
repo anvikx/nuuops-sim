@@ -1,0 +1,17 @@
+.git
+.github
+.venv
+.agent
+.import_linter_cache
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.coverage
+file.log
+LEDGER.md
+runs
+data
+docker
+tests
+tools
+**/__pycache__
