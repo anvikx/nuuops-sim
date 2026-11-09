@@ -2,7 +2,7 @@
 name = "nuuops-sim"
 version = "0.1.0"
 requires-python = ">=3.13,<3.14"
-dependencies = ["ir-sim", "pysocialforce", "numpy", "scikit-image", "pydantic", "pyyaml"]
+dependencies = ["ir-sim==2.12.0", "pysocialforce", "numpy", "scikit-image", "pydantic", "pyyaml"]
 
 [project.scripts]
 nuuops-sim = "nuuops_sim.app.main:main"
