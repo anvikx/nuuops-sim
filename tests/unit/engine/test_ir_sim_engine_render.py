@@ -1,0 +1,134 @@
+from collections.abc import Iterator
+
+import matplotlib
+import pytest
+from engine_helpers import CENTRE_LASER, make_body, make_world
+from matplotlib import pyplot
+from matplotlib.backend_bases import KeyEvent, LocationEvent
+from matplotlib.collections import PathCollection
+from matplotlib.patches import Polygon
+
+from nuuops_sim.engine import IRSimEngine, IRSimSceneBuilder, KeyboardDriveInput, RenderMode
+from nuuops_sim.engine.ir_sim_scene_builder import STEP_TIME_S
+from nuuops_sim.model import Dock, ForbiddenArea, Goal, ManualDriveRequest, Pose, Twist, WorldModel
+
+START = Pose(0.0, 0.0, 0.0)
+CURVE = Twist(linear_mm_s=400.0, angular_deg_s=20.0)
+STEP_COUNT = 20
+IRSIM_KEYBOARD_CLOSE = "irsim.gui.keyboard_control.KeyboardControl.close"
+
+
+@pytest.fixture(autouse=True)
+def offscreen_figures() -> Iterator[None]:
+    # Agg keeps the window off the screen in tests. IR-SIM draws the same artists either way.
+    matplotlib.use("Agg")
+    yield
+    pyplot.close("all")
+
+
+def _world_with_features() -> WorldModel:
+    world = make_world()
+    return WorldModel(
+        line_segments_mm=world.line_segments_mm,
+        points_mm=world.points_mm,
+        goals=(Goal("Stage", Pose(1000.0, 0.0, 90.0)),),
+        docks=(Dock("Dock1", Pose(0.0, 1000.0, 0.0)),),
+        forbidden_areas=(ForbiddenArea("Stairs", ((0.0, 0.0), (500.0, 0.0), (500.0, 500.0))),),
+        routes=world.routes,
+        min_corner_mm=world.min_corner_mm,
+        max_corner_mm=world.max_corner_mm,
+    )
+
+
+def _pose_after_curve(render_mode: RenderMode) -> Pose:
+    engine = IRSimEngine(IRSimSceneBuilder(render_mode))
+    engine.reset(make_world(), make_body(CENTRE_LASER), START)
+    for _ in range(STEP_COUNT):
+        engine.set_body_velocity(CURVE)
+        engine.step(STEP_TIME_S)
+    return engine.true_pose()
+
+
+def test_window_frames_the_whole_map() -> None:
+    IRSimSceneBuilder(RenderMode.WINDOW).build(make_world(), make_body(CENTRE_LASER), START)
+
+    axes = pyplot.gca()
+    assert axes.get_xlim() == pytest.approx((-1.0, 6.0))
+    assert axes.get_ylim() == pytest.approx((-6.0, 6.0))
+
+
+def test_window_draws_map_points() -> None:
+    # IR-SIM draws no point map, yet the lasers hit it, so without these the rays stop at
+    # walls nobody can see.
+    world = make_world()
+    IRSimSceneBuilder(RenderMode.WINDOW).build(world, make_body(CENTRE_LASER), START)
+
+    offsets = [
+        collection.get_offsets()
+        for collection in pyplot.gca().collections
+        if isinstance(collection, PathCollection)
+    ]
+    assert any(len(points) == len(world.points_mm) for points in offsets)
+
+
+def test_window_labels_goals_and_docks() -> None:
+    IRSimSceneBuilder(RenderMode.WINDOW).build(
+        _world_with_features(), make_body(CENTRE_LASER), START
+    )
+
+    labels = {text.get_text() for text in pyplot.gca().texts}
+    assert {"Stage", "Dock1"} <= labels
+
+
+def test_window_shades_forbidden_areas() -> None:
+    IRSimSceneBuilder(RenderMode.WINDOW).build(
+        _world_with_features(), make_body(CENTRE_LASER), START
+    )
+
+    areas = [patch for patch in pyplot.gca().patches if patch.get_label() == "Stairs"]
+    assert len(areas) == 1
+    assert isinstance(areas[0], Polygon)
+
+
+def test_window_ignores_ir_sim_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    # IR-SIM keys pause, reset or quit its world behind the sim, so the robot would freeze
+    # or jump while the sim clock runs on. Matplotlib holds its handlers weakly, so keep
+    # the IR-SIM keyboard alive and never closed: the keys must stay off without help from
+    # garbage collection or from close().
+    kept_alive: list[object] = []
+
+    def keep_open(keyboard: object) -> None:
+        kept_alive.append(keyboard)
+
+    monkeypatch.setattr(IRSIM_KEYBOARD_CLOSE, keep_open)
+    scene = IRSimSceneBuilder(RenderMode.WINDOW).build(make_world(), make_body(CENTRE_LASER), START)
+    canvas = pyplot.gcf().canvas
+
+    LocationEvent("figure_enter_event", canvas, 0, 0)._process()
+    KeyEvent("key_press_event", canvas, " ")._process()
+    KeyEvent("key_release_event", canvas, " ")._process()
+
+    assert len(kept_alive) == 1
+    assert "Pause" not in scene.irsim_environment.status
+
+
+def test_window_hands_its_keys_to_the_keyboard() -> None:
+    keyboard = KeyboardDriveInput()
+    IRSimSceneBuilder(RenderMode.WINDOW, keyboard).build(
+        make_world(), make_body(CENTRE_LASER), START
+    )
+
+    KeyEvent("key_press_event", pyplot.gcf().canvas, "w")._process()
+
+    assert keyboard.request() == ManualDriveRequest(linear_sign=1, angular_sign=0)
+
+
+def test_headless_draws_no_figure() -> None:
+    IRSimSceneBuilder(RenderMode.HEADLESS).build(make_world(), make_body(CENTRE_LASER), START)
+
+    assert pyplot.get_fignums() == []
+
+
+@pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
+def test_rendering_does_not_change_the_motion() -> None:
+    assert _pose_after_curve(RenderMode.WINDOW) == _pose_after_curve(RenderMode.HEADLESS)

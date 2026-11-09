@@ -147,7 +147,9 @@ class SimApplication:
     ) -> SimGraph:
         clock = SimClock()
         seeds = SeedSource(spec.seed)
-        robot = RobotBuilder(seeds, clock).build(world, profile, spec.to_pose())
+        robot = RobotBuilder(seeds, clock, self._options.render_mode).build(
+            world, profile, spec.to_pose()
+        )
         people = self._build_people(spec, world, seeds)
 
         inbox = CommandInbox()
@@ -170,6 +172,7 @@ class SimApplication:
             robot.sensors,
             server,
             self._after_sensor_steppers(robot, entity_writer),
+            robot.manual_driver,
         )
         run_log = self._open_run_log(spec)
         runtime = SimRuntime(clock, self._build_pacer(), participants, hooks, run_log)

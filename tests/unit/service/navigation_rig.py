@@ -64,11 +64,12 @@ class NavigationRig:
         rules: NavigationRules = RULES,
     ) -> None:
         self.engine = engine
+        self.sensors = sensors
         self.body = RobotBody(engine, spec, WATCHDOG_TIMEOUT_S)
         self.listener = RecordingListener()
         self.tick_count = 0
         self._after_engine = after_engine
-        stopping = StoppingDistanceModel(
+        self.stopping = stopping = StoppingDistanceModel(
             FRONT_CLEARANCE_MM,
             PADDING_SLOW_MM,
             PADDING_FAST_MM,
@@ -76,7 +77,8 @@ class NavigationRig:
             FAST_SPEED_MM_S,
             spec.linear_deceleration_mm_s2,
         )
-        follower = PathFollower(spec, sensors, tuple(laser.name for laser in spec.lasers), stopping)
+        self.laser_names = tuple(laser.name for laser in spec.lasers)
+        follower = PathFollower(spec, sensors, self.laser_names, stopping)
         self.planner = NavigationPlanner(
             world,
             GlobalPlanner(OccupancyGrid(world, INFLATION_RADIUS_MM)),

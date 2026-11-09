@@ -4,6 +4,7 @@ from nuuops_sim.engine import IRSimEngine
 from nuuops_sim.service import (
     BatteryModel,
     DockingController,
+    ManualDriver,
     NavigationController,
     RobotBody,
     RobotSensors,
@@ -22,3 +23,5 @@ class RobotParts:
     battery: BatteryModel
     docking: DockingController
     telemetry_source: RobotTelemetrySource
+    # Only with the sim window, where keys can be held.
+    manual_driver: ManualDriver | None

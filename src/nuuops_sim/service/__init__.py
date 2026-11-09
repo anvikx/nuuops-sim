@@ -7,10 +7,12 @@ from nuuops_sim.service.laser_hit_mapper import LaserHitMapper
 from nuuops_sim.service.laser_noise_model import LaserNoiseModel
 from nuuops_sim.service.laser_sensor import LaserSensor
 from nuuops_sim.service.localization_score_model import LocalizationScoreModel
+from nuuops_sim.service.manual_driver import MANUAL_SPEED_RATIO, ManualDriver
 from nuuops_sim.service.navigation_controller import NavigationController
 from nuuops_sim.service.navigation_planner import NavigationPlanner
 from nuuops_sim.service.navigation_rules import NavigationRules, rules_from_profile
 from nuuops_sim.service.no_path_error import NoPathError
+from nuuops_sim.service.obstacle_speed_limiter import ObstacleSpeedLimiter
 from nuuops_sim.service.occupancy_grid import OccupancyGrid
 from nuuops_sim.service.path_cursor import PathCursor
 from nuuops_sim.service.path_follower import PathFollower
@@ -24,6 +26,7 @@ from nuuops_sim.service.static_map_ray_caster import StaticMapRayCaster
 from nuuops_sim.service.stopping_distance_model import StoppingDistanceModel
 
 __all__ = [
+    "MANUAL_SPEED_RATIO",
     "BatteryModel",
     "CorridorObstacleFinder",
     "DockingController",
@@ -33,10 +36,12 @@ __all__ = [
     "LaserNoiseModel",
     "LaserSensor",
     "LocalizationScoreModel",
+    "ManualDriver",
     "NavigationController",
     "NavigationPlanner",
     "NavigationRules",
     "NoPathError",
+    "ObstacleSpeedLimiter",
     "OccupancyGrid",
     "PathCursor",
     "PathFollower",

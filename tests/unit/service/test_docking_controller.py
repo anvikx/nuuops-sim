@@ -20,6 +20,7 @@ from nuuops_sim.model import (
     ForcedDockingState,
     Pose,
     RobotBodySpec,
+    Twist,
 )
 from nuuops_sim.service import BatteryModel, DockingController
 
@@ -31,6 +32,9 @@ DOCK = Dock("Dock1", Pose(4000.0, 0.0, 0.0))
 DOCKING_S = 1.0
 UNDOCKING_S = 1.0
 LIMIT_S = 40.0
+REVERSE = Twist(linear_mm_s=-200.0, angular_deg_s=0.0)
+# Longer than DOCKING_S, so an approach that was not cut would end in Docked.
+HOLD_S = 2.0
 
 
 class Setup:
@@ -132,6 +136,24 @@ def test_another_goto_leaves_the_dock() -> None:
     setup.rig.controller.go_to_goal("Far")
 
     assert setup.docking.docking_state is DockingState.UNDOCKED
+    assert setup.battery.is_docked is False
+
+
+@pytest.mark.parametrize("phase", [DockingState.DOCKING, DockingState.DOCKED])
+def test_manual_drive_leaves_the_dock(phase: DockingState) -> None:
+    # Keyboard driving sends no navigation event. Without this, NuuOps sees Docked and
+    # charging while the robot is away from the dock.
+    setup = Setup()
+    setup.docking.dock()
+    setup.run_until_state(phase)
+
+    for _ in range(round(HOLD_S / TICK_S)):
+        setup.rig.controller.drive_velocity(REVERSE)
+        setup.rig.tick()
+
+    assert setup.rig.engine.true_pose().distance_to(DOCK.pose) > 100.0
+    assert setup.docking.docking_state is DockingState.UNDOCKED
+    assert setup.docking.charge_state is ChargeState.NOT_CHARGING
     assert setup.battery.is_docked is False
 
 

@@ -1,6 +1,315 @@
 # nuuops-sim
 
-Simulated Omron LD-90 that speaks ARCL over TCP (default port 7171).
+A simulated Omron LD-90 mobile robot that speaks ARCL over TCP. NuuOps (or any ARCL client) connects to it and controls it the same way as the real robot.
+
+The simulator loads a real MobilePlanner map, plans and follows paths, simulates the drive base, lasers and localization score, moves people with a social force model, and sends the ARCL replies and events that the robot sends. It can also write sensor entities to a FIWARE Orion-LD broker.
+
+## Contents
+
+* [Features](#features)
+* [Quick start](#quick-start)
+* [Connect NuuOps](#connect-nuuops)
+* [Sim window and keyboard driving](#sim-window-and-keyboard-driving)
+* [Command line](#command-line)
+* [ARCL interface](#arcl-interface)
+* [Scenarios](#scenarios)
+* [Faults](#faults)
+* [Control API](#control-api)
+* [FIWARE writer](#fiware-writer)
+* [Robot profile and maps](#robot-profile-and-maps)
+* [Architecture](#architecture)
+* [Docker](#docker)
+* [Development](#development)
+* [Project layout](#project-layout)
+* [Known limitations](#known-limitations)
+* [Contributing](#contributing)
+* [License](#license)
+
+## Features
+
+* ARCL TCP server with password login, on port 7171 by default.
+* Goal, point and route navigation on an ARIA `.map` file, with a global planner on an inflated occupancy grid and a path follower.
+* A drive base with velocity limits, acceleration ramps, emergency deceleration and a command watchdog.
+* 2D lasers ray cast in IR-SIM with seeded range noise, and a localization score that compares the scan with the map.
+* People that walk between points with a social force model (pysocialforce).
+* Docking, battery and environment sensor models.
+* Scripted scenarios with commands, scheduled faults and checks on the ARCL output, for self tests without NuuOps.
+* Fault injection: E-stop, blocked goal, failed drive, blind laser, forced localization score, and ARCL link faults (delay, drop, reorder, disconnect).
+* An optional HTTP control API to pause, step, stop, inject faults and read the run log.
+* An optional writer for NGSI-LD sensor entities in Orion-LD.
+* An optional live view in the IR-SIM window, with keyboard driving.
+* Repeatable runs: one seed per scenario, a virtual clock, and a JSON Lines run log.
+
+## Quick start
+
+Needs Python 3.13 and [uv](https://docs.astral.sh/uv/).
+
+```sh
+uv sync
+uv run nuuops-sim --view
+```
+
+The sim loads `scenarios/idle.yaml`, opens the IR-SIM window with the map, and listens for ARCL on `127.0.0.1:7171`. The robot waits at the "Infront Of Dock" goal until a client sends a command. Press Ctrl+C to stop.
+
+Without a display, leave out `--view`. The sim then runs headless.
+
+To try ARCL by hand:
+
+```sh
+nc 127.0.0.1 7171
+# type the password (default: nuuops), then for example:
+status
+goto Stage
+```
+
+## Connect NuuOps
+
+1. Start the sim: `uv run nuuops-sim --view`.
+2. Point the NuuOps ARCL connection at host `127.0.0.1`, port `7171`.
+3. Use the ARCL password from `NUUOPS_SIM_ARCL_PASSWORD` (default `nuuops`).
+
+NuuOps can then read the goals and routes from the map and send goto, patrol, stop and dock commands. The sim sends "Going to ..." and then "Arrived at ...", as the robot does.
+
+## Sim window and keyboard driving
+
+`--view` opens the IR-SIM window and redraws it every tick. It shows:
+
+* map walls (lines) and scan points (dots)
+* forbidden areas (red)
+* goals (blue stars) and docks (green squares), with their names
+* the robot, its laser rays, and the people
+
+The window needs a display, so it does not work in Docker. It adds about 25 ms to each tick.
+
+When no goto, point goto or patrol runs, you can drive the robot from the keyboard. Click the window first so it gets the key presses.
+
+| Key | Action |
+| --- | --- |
+| W or Up | Forward |
+| S or Down | Reverse |
+| A or Left | Turn left |
+| D or Right | Turn right |
+
+* Hold a key to drive. Release it and the robot stops.
+* The speed is half the profile maximum. Opposite keys cancel out.
+* Forward driving stops short of anything the lasers see, with the same stopping distance as route driving. Reverse has no such stop, because the lasers face forward.
+* Driving away from the dock ends docking: the robot reports Undocked and stops charging.
+* While a goto, point goto or patrol runs, the keys do nothing, so a NuuOps command takes control. Send `stop` to get control back early.
+* Keyboard driving sends no ARCL event. NuuOps sees the new pose in `status`.
+* The other window keys (save, quit, zoom, and IR-SIM pause and reset) are off, so they cannot change the world behind the sim clock.
+
+## Command line
+
+```text
+uv run nuuops-sim [options]
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--scenario PATH` | `<root>/scenarios/idle.yaml` | Scenario YAML file. |
+| `--mode {real_time,free_run}` | `real_time` | `real_time` paces ticks to the wall clock. `free_run` runs ticks as fast as possible. |
+| `--arcl-host HOST` | `127.0.0.1` | ARCL listen address. |
+| `--arcl-port PORT` | `7171` | ARCL listen port. |
+| `--run-log PATH` | `runs/<scenario>.jsonl` | Run log file. |
+| `--orion-url URL` | off | Turns on the Orion-LD writer. |
+| `--control-port PORT` | off | Turns on the HTTP control API. |
+| `--control-host HOST` | `127.0.0.1` | Control API listen address. |
+| `--start-paused` | off | Starts with the tick loop paused. |
+| `--view` | off | Opens the IR-SIM window. |
+| `--root PATH` | current directory | Folder that holds `profiles/`, `maps/`, `scenarios/` and `runs/`. |
+
+| Environment variable | Default | Description |
+| --- | --- | --- |
+| `NUUOPS_SIM_ARCL_PASSWORD` | `nuuops` | ARCL login password. Set it whenever the port is reachable from other machines. |
+
+Exit codes:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | The run ended and every check passed. |
+| 1 | At least one check failed. |
+| 2 | The sim could not start: bad scenario, profile or map, or an OS error such as a port in use. |
+| 130 | Stopped with Ctrl+C. |
+
+## ARCL interface
+
+Each client must send the password first. Command words are case insensitive.
+
+| Command | Description |
+| --- | --- |
+| `goto <goal name>` | Drive to a map goal. The rest of the line is the goal name, for example `goto Lab Entrance`. |
+| `gotoPoint <x_mm> <y_mm> <heading_deg>` | Drive to a map point. |
+| `patrol <route>` | Drive a map route and repeat it. A name with spaces may be in double quotes. |
+| `patrolOnce <route>` | Drive a map route once. |
+| `stop` | Stop the robot. |
+| `dock` | Drive to the dock and charge. |
+| `status` | Status, battery, localization score, pose and temperature. |
+| `oneLineStatus` | The status on one line. |
+| `getGoals` | List the map goals. |
+| `getRoutes` | List the map routes. |
+| `queryMotors` | Motor state. |
+| `faultsGet` | Active faults. |
+| `mapObjectInfo <name>` | Details of one map object. A name with spaces may be in double quotes. |
+
+Navigation events (for example "Going to Stage", "Arrived at Stage", "Interrupted: Going to Stage") go to the connected clients.
+
+## Scenarios
+
+A scenario is a YAML file that sets up one run. All fields are checked when the file loads, and unknown fields are an error. This is `scenarios/stop-interrupts-goto.yaml`:
+
+```yaml
+name: stop-interrupts-goto
+seed: 2                         # seeds every random source, so a run is repeatable
+map_name: robomo                # loads maps/robomo.map
+robot_profile_name: ld90-nuusku # loads profiles/ld90-nuusku.yaml
+start_pose: {x_mm: 10320, y_mm: 4273, heading_deg: 0}
+people:
+  - id: person-1
+    start: {x_mm: 12000, y_mm: 4400}
+    goal: {x_mm: 9000, y_mm: 4300}
+faults:
+  - at_s: 5
+    body: {type: force_localization_score, score: 0.2, hold_s: 3}
+commands:                       # ARCL lines the scenario sends itself
+  - {at_s: 0, line: "goto Lab Entrance"}
+  - {at_s: 3, line: "stop"}
+checks:
+  - type: arcl_lines_in_order
+    lines: ["Going to Lab Entrance", "Interrupted: Going to Lab Entrance"]
+    within_s: 60
+```
+
+* `people`, `faults`, `commands` and `checks` can be empty.
+* `arcl_lines_in_order` passes when the lines come in this order within `within_s` seconds of virtual time.
+* A run ends when every check has a result. A scenario with no checks runs until stopped. This is how `idle.yaml` waits for NuuOps.
+
+Shipped scenarios:
+
+| File | Purpose |
+| --- | --- |
+| `scenarios/idle.yaml` | Default. The robot waits in front of the dock for ARCL commands. |
+| `scenarios/goto-arrive.yaml` | Drives from "Infront Of Dock" to Stage and checks the arrival. |
+| `scenarios/people-cross-path.yaml` | Five people walk across the robot's path. |
+| `scenarios/stop-interrupts-goto.yaml` | A stop cuts a goto while it drives. |
+
+A self test in free run mode exits with the check result:
+
+```sh
+uv run nuuops-sim --scenario scenarios/goto-arrive.yaml --mode free_run
+```
+
+## Faults
+
+Faults come from a scenario (`faults`, with `at_s`) or from `POST /faults` on the control API. Each fault body has a `type`.
+
+| Type | Fields |
+| --- | --- |
+| `raise_estop` | `hold_s` |
+| `block_goal` | `goal_name` |
+| `fail_next_drive` | none |
+| `blind_laser` | `laser_name`, `hold_s` |
+| `force_localization_score` | `score` (0 to 1), `hold_s` |
+| `delay_output` | `delay_ms`, `duration_s` |
+| `drop_next_lines` | `count` |
+| `reorder_next_lines` | `count` (at least 2) |
+| `drop_connection` | none |
+
+`faultsGet` lists the active robot faults as `Kind:subject`, for example `LaserBlind:<laser name>`.
+
+## Control API
+
+Start it with `--control-port`. It has no authentication, so keep it on loopback (the default host).
+
+| Method and path | Description |
+| --- | --- |
+| `GET /status` | Scenario, mode, `running` or `paused`, tick count, virtual time, check results. |
+| `POST /pause` | Pause the tick loop. |
+| `POST /resume` | Resume the tick loop. |
+| `POST /step` | Run one tick. Needs a paused run, else `409`. |
+| `POST /stop` | End the run. |
+| `POST /faults` | Queue a fault (JSON body). Returns `202`, `400` for bad JSON, or `422` for an invalid fault. |
+| `GET /log?after_line=N` | Up to 200 run log records after line `N`, and `next_after_line` for the next page. |
+
+## FIWARE writer
+
+With `--orion-url`, the sim writes NGSI-LD entities to Orion-LD every 5 s of virtual time, through the batch upsert endpoint. A failed request is logged, and the next period tries again.
+
+Entities:
+
+* `urn:ngsi-ld:Nuusku:001`
+* `urn:ngsi-ld:Robot:LD-90:001`
+* `urn:ngsi-ld:AirQualitySensor:GMW87:001`
+* `urn:ngsi-ld:AirQualitySensor:SEN5X_SCD41:001`
+* `urn:ngsi-ld:Microphone:SP22:001`
+
+`docker/compose.yaml` starts a local FIWARE stack: Orion-LD, MongoDB, a JSON-LD context server, QuantumLeap, CrateDB, and a one shot job that creates the QuantumLeap subscription. The Orion-LD and QuantumLeap images are amd64 only.
+
+## Robot profile and maps
+
+* `maps/robomo.map` is an ARIA map from MobilePlanner. The sim reads walls, scan points, goals, routes, docks and forbidden areas from it.
+* `profiles/ld90-nuusku.yaml` holds the robot numbers. Each value has a source tag:
+  * `map`: read from a `ConfigParam` line of the map.
+  * `from_robot` or `from_record`: taken from the robot or from recorded data.
+  * `assumed`: no robot source has it yet.
+  * `unknown`: not known.
+
+To add a map or a robot, put the files in `maps/` and `profiles/` and name them in a scenario.
+
+## Architecture
+
+All parts run on one asyncio event loop. A fixed order tick loop advances a virtual clock by 0.1 s per tick.
+
+```text
+   ARCL clients (NuuOps)          HTTP client              Orion-LD
+            |                          |                       ^
+            v                          v                       |
+    +---------------+          +--------------+      +------------------+
+    |  ArclServer   |          |  ControlApi  |      | SensorEntity     |
+    |  (protocol)   |          |  (api)       |      | Writer (protocol)|
+    +-------+-------+          +------+-------+      +---------+--------+
+            |                         |                        |
+            v                         v                        |
+    +--------------------------------------------------------+ |
+    |             SimRuntime tick loop (runtime)             |-+
+    +----------------------------+---------------------------+
+                                 |
+         +-----------------------+-----------------------+
+         v                       v                       v
+  NavigationController       RobotBody             RobotSensors
+  planner, path follower     drive base            lasers, localization
+         \                       |                       /
+          +----------------------+----------------------+
+                                 v
+                SimEnginePort -> IRSimEngine (engine)
+```
+
+Tick order:
+
+1. Apply due faults.
+2. Run the queued ARCL commands.
+3. Step keyboard driving (window only).
+4. Move the people and pass their poses to the engine.
+5. Navigation sets the drive command, and the body applies limits, ramps and the watchdog.
+6. The engine steps the world.
+7. Sensors read the new world. Then docking, telemetry and the Orion-LD writer step.
+8. Navigation judges the result (arrival, failure, end of a stop).
+9. Flush ARCL output, write the tick record, evaluate checks.
+
+Layers, from top to bottom. A layer imports only the layers below it. import-linter enforces this.
+
+| Layer | Role |
+| --- | --- |
+| `app` | Composition root and CLI. The only place that builds objects. |
+| `api` | HTTP control API. |
+| `scenario`, `runtime` | Scenario runner and checks. Tick loop, clock, pacer, seeds. |
+| `protocol` | ARCL server, parser, formatter. NGSI-LD writer. Reaches the robot only through ports. |
+| `service`, `engine` | Robot models. The IR-SIM adapter, the only code that imports IR-SIM. |
+| `importer`, `config`, `log` | Map importer, YAML config, run log. |
+| `port` | Abstract interfaces between layers. |
+| `event` | Navigation events. |
+| `model` | Immutable value objects. |
+
+Repeatable runs: sim code does not use wall time, `time.sleep` or global random. Ruff bans these APIs. Every random source comes from the scenario seed, and the clock is virtual.
 
 ## Docker
 
@@ -12,11 +321,73 @@ docker run --rm -p 7171:7171 -e NUUOPS_SIM_ARCL_PASSWORD=change-me \
   -v nuuops-runs:/app/runs nuuops-sim:0.1.0 --arcl-host 0.0.0.0 \
   --scenario scenarios/goto-arrive.yaml
 
-# Fast check, exits 0 when every check passes
+# Self test, exits 0 when every check passes
 docker run --rm nuuops-sim:0.1.0 --scenario scenarios/goto-arrive.yaml --mode free_run
+
+# Simulator beside the FIWARE services
+docker compose -f docker/compose.yaml up sim
 ```
 
-* `--arcl-host 0.0.0.0` is already in the default command. Repeat it when you replace the command, or the server listens on the container loopback only.
-* `NUUOPS_SIM_ARCL_PASSWORD` sets the login password. If unset, the dev default applies. Always set it when the port leaves your machine.
-* Run logs go to `/app/runs` (volume). Profiles, maps and scenarios are in the image.
-* `docker compose -f docker/compose.yaml up sim` starts the simulator beside the FIWARE services.
+* The default command is `--arcl-host 0.0.0.0 --scenario scenarios/goto-arrive.yaml`. When you replace the command, give `--arcl-host 0.0.0.0` again, or the server listens on the container loopback only.
+* Set `NUUOPS_SIM_ARCL_PASSWORD` whenever the port leaves your machine.
+* Run logs go to `/app/runs` (a volume). Profiles, maps and scenarios are in the image.
+* `--view` does not work in the container, because it has no display.
+
+## Development
+
+```sh
+uv sync
+uv run pre-commit install
+```
+
+The full check, as in CI:
+
+```sh
+uv run ruff format --check
+uv run ruff check
+uv run mypy
+uv run lint-imports
+uv run python tools/check_structure.py src/nuuops_sim
+uv run pytest
+```
+
+* `ruff`: format and lint, with banned APIs for repeatable runs.
+* `mypy`: strict mode.
+* `lint-imports`: the layer contracts.
+* `tools/check_structure.py`: structure rules, for example function names of at most 29 characters.
+* `pytest`: at least 85% coverage.
+
+CI (`.github/workflows/ci.yml`) runs these checks, builds the image, and runs the `goto-arrive` self test in the container.
+
+## Project layout
+
+```text
+src/nuuops_sim/   simulator package (see Architecture)
+tests/unit/       unit tests, one folder per package
+scenarios/        scenario YAML files
+profiles/         robot profiles
+maps/             ARIA map files
+docker/           compose file, JSON-LD context, QuantumLeap subscription
+tools/            structure checker
+runs/             run logs (made at run time)
+```
+
+## Known limitations
+
+* Only the ARCL commands in the table above exist.
+* `mapObjectInfo` with an unknown name sends no end line.
+* There is one check type, `arcl_lines_in_order`.
+* Some profile values are `assumed`, for example laser range noise. They are not measured on the robot.
+* In the window, a key held while the window loses focus keeps driving until you press and release it again. Matplotlib has no focus lost event.
+
+## Contributing
+
+1. Open an issue that describes the problem or the change.
+2. Make the change on a branch. Fix a bug test first: a failing test, then the fix.
+3. Run the full check. It must pass.
+4. Use [Conventional Commits](https://www.conventionalcommits.org/) messages, for example `fix(protocol): send end line for unknown map object`.
+5. Open a pull request that says why the change exists.
+
+## License
+
+No license is chosen yet. Until a `LICENSE` file is added, all rights are reserved.

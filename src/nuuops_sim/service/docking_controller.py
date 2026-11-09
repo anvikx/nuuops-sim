@@ -44,7 +44,7 @@ class DockingController(NavigationEventListener):
 
     It listens to navigation events and drives through NavigationController.go_to_point, so
     NavigationController does not know about docking. The robot counts as docked, and the
-    battery charges, only from the Docked state. Any later navigation command undocks at once.
+    battery charges, only from the Docked state. Any later drive undocks at once.
     """
 
     def __init__(
@@ -114,6 +114,7 @@ class DockingController(NavigationEventListener):
 
     def step(self, dt_s: float) -> None:
         """Count the dock approach or the undock time. Runs after the sensor step."""
+        self._leave_dock_when_driven()
         self._float_when_full()
         if self._remaining_s is None:
             return
@@ -159,6 +160,11 @@ class DockingController(NavigationEventListener):
 
         self._is_floating = True
         self._emit_state()
+
+    def _leave_dock_when_driven(self) -> None:
+        # Keyboard driving sends no navigation event, so read the activity.
+        if self._navigation.activity is RobotActivity.DRIVING:
+            self._leave_dock()
 
     def _leave_dock(self) -> None:
         """Another command moves the robot: it is off the dock, as the real robot does."""

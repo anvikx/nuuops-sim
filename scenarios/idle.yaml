@@ -1,0 +1,10 @@
+# Default scenario: the robot waits at the dock for ARCL commands and runs until stopped.
+name: idle
+seed: 1
+map_name: robomo
+robot_profile_name: ld90-nuusku
+start_pose: {x_mm: 5892, y_mm: -2549, heading_deg: 88.013863}
+people: []
+faults: []
+commands: []
+checks: []

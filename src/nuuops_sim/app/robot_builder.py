@@ -2,7 +2,7 @@ import math
 
 from nuuops_sim.app.robot_parts import RobotParts
 from nuuops_sim.config import RobotProfile
-from nuuops_sim.engine import IRSimEngine
+from nuuops_sim.engine import IRSimEngine, IRSimSceneBuilder, KeyboardDriveInput, RenderMode
 from nuuops_sim.model import Pose, RobotBodySpec, WorldModel
 from nuuops_sim.runtime import SeedSource, SimClock
 from nuuops_sim.service import (
@@ -14,8 +14,10 @@ from nuuops_sim.service import (
     LaserNoiseModel,
     LaserSensor,
     LocalizationScoreModel,
+    ManualDriver,
     NavigationController,
     NavigationPlanner,
+    ObstacleSpeedLimiter,
     OccupancyGrid,
     PathFollower,
     RobotBody,
@@ -35,13 +37,15 @@ ASSUMED_LASER_DROPOUT_RATIO = 0.0
 class RobotBuilder:
     """Builds the robot objects of one run: engine, body, sensors, navigation, docking."""
 
-    def __init__(self, seeds: SeedSource, clock: SimClock) -> None:
+    def __init__(self, seeds: SeedSource, clock: SimClock, render_mode: RenderMode) -> None:
         self._seeds = seeds
         self._clock = clock
+        self._render_mode = render_mode
 
     def build(self, world: WorldModel, profile: RobotProfile, start_pose: Pose) -> RobotParts:
         body_spec = profile.to_body_spec()
-        engine = IRSimEngine()
+        keyboard = KeyboardDriveInput() if self._render_mode is RenderMode.WINDOW else None
+        engine = IRSimEngine(IRSimSceneBuilder(self._render_mode, keyboard))
         engine.reset(world, body_spec, start_pose)
         body = RobotBody(engine, body_spec, profile.watchdog_timeout_s.require("watchdog"))
         sensors = self._build_sensors(world, body_spec, engine)
@@ -56,7 +60,21 @@ class RobotBuilder:
             docking,
             EnvironmentModel(self._seeds.random_for("environment")),
         )
-        return RobotParts(engine, body, sensors, navigation, battery, docking, telemetry_source)
+        manual_driver = (
+            None
+            if keyboard is None
+            else self._build_manual_driver(profile, body_spec, navigation, sensors, keyboard)
+        )
+        return RobotParts(
+            engine,
+            body,
+            sensors,
+            navigation,
+            battery,
+            docking,
+            telemetry_source,
+            manual_driver,
+        )
 
     def _build_sensors(
         self, world: WorldModel, body_spec: RobotBodySpec, engine: IRSimEngine
@@ -75,6 +93,20 @@ class RobotBuilder:
         }
         score_model = LocalizationScoreModel(StaticMapRayCaster(world))
         return RobotSensors(lasers, score_model, engine)
+
+    def _build_manual_driver(
+        self,
+        profile: RobotProfile,
+        body_spec: RobotBodySpec,
+        navigation: NavigationController,
+        sensors: RobotSensors,
+        keyboard: KeyboardDriveInput,
+    ) -> ManualDriver:
+        laser_names = tuple(laser.name for laser in body_spec.lasers)
+        limiter = ObstacleSpeedLimiter(
+            body_spec, sensors, laser_names, self._stopping_model(profile, body_spec)
+        )
+        return ManualDriver(navigation, keyboard, body_spec, limiter)
 
     def _build_navigation(
         self,

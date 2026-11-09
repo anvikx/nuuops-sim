@@ -1,10 +1,14 @@
 import numpy as np
 from irsim.env import EnvBase
 from irsim.world import ObjectBase, ObstacleMap
+from matplotlib import pyplot
 from numpy.typing import NDArray
 
 from nuuops_sim.engine.ir_sim_scene import IRSimScene
 from nuuops_sim.engine.ir_sim_units import MM_PER_M, deg_to_rad, mm_to_m
+from nuuops_sim.engine.keyboard_drive_input import KeyboardDriveInput
+from nuuops_sim.engine.map_overlay import MapOverlay
+from nuuops_sim.engine.render_mode import RenderMode
 from nuuops_sim.model import MAP_POINT_CELL_MM, LaserSpec, Pose, RobotBodySpec, WorldModel
 
 STEP_TIME_S = 0.1
@@ -13,6 +17,14 @@ QUIET_LOG_LEVEL = "CRITICAL"
 UNOBSTRUCTED_COLLISION_MODE = "unobstructed"
 LIDAR_SENSOR_NAME = "lidar2d"
 DIFF_DRIVE = {"name": "diff"}
+# Canvas handler ids that IR-SIM 2.12 KeyboardControl stores. Re-check on every ir-sim upgrade.
+IRSIM_KEYBOARD_HANDLER_IDS = (
+    "_mpl_press_cid",
+    "_mpl_release_cid",
+    "_mpl_enter_cid",
+    "_mpl_leave_cid",
+    "_mpl_close_cid",
+)
 STATIC_KINEMATICS = {"name": "static"}
 
 
@@ -33,20 +45,63 @@ def _lidar_options(laser: LaserSpec) -> dict[str, object]:
 
 
 class IRSimSceneBuilder:
-    """Builds a headless IR-SIM environment from our value objects."""
+    """Builds an IR-SIM environment from our value objects, headless or in a window.
+
+    The keyboard, when given, listens to the window. Headless it hears nothing.
+    """
+
+    def __init__(
+        self,
+        render_mode: RenderMode = RenderMode.HEADLESS,
+        keyboard: KeyboardDriveInput | None = None,
+    ) -> None:
+        self._render_mode = render_mode
+        self._keyboard = keyboard
 
     def build(self, world: WorldModel, body: RobotBodySpec, start: Pose) -> IRSimScene:
+        is_headless = self._render_mode is RenderMode.HEADLESS
         irsim_environment = EnvBase(
             world_name=None,
-            display=False,
-            headless=True,
+            display=not is_headless,
+            headless=is_headless,
             log_level=QUIET_LOG_LEVEL,
         )
         self._set_world_rules(irsim_environment)
         irsim_environment.add_objects(self._map_objects(irsim_environment, world))
         robot = self._robot(irsim_environment, body, start)
         irsim_environment.add_object(robot)
+        if not is_headless:
+            self._prepare_window(irsim_environment, world)
         return IRSimScene(irsim_environment=irsim_environment, robot=robot)
+
+    def _prepare_window(self, irsim_environment: EnvBase, world: WorldModel) -> None:
+        # IR-SIM keys pause, reset or quit its world behind the sim, so the robot would freeze
+        # or jump while the sim clock runs on. Our own keyboard drives through navigation.
+        self._detach_irsim_keys(irsim_environment)
+        if self._keyboard is not None:
+            self._keyboard.attach(pyplot.gcf())
+
+        # IR-SIM frames its default 10 x 10 m world. Frame the map instead.
+        axes = pyplot.gca()
+        MapOverlay().draw(axes, world)
+        axes.set_xlim(mm_to_m(world.min_corner_mm[0]), mm_to_m(world.max_corner_mm[0]))
+        axes.set_ylim(mm_to_m(world.min_corner_mm[1]), mm_to_m(world.max_corner_mm[1]))
+
+    def _detach_irsim_keys(self, irsim_environment: EnvBase) -> None:
+        # close() only stops the pynput listener. Matplotlib holds the handlers weakly, so
+        # without the disconnect they stay live for as long as anything keeps the
+        # controller alive.
+        irsim_keyboard = irsim_environment.keyboard
+        if irsim_keyboard is None:
+            return
+
+        canvas = pyplot.gcf().canvas
+        for handler_id_name in IRSIM_KEYBOARD_HANDLER_IDS:
+            handler_id = getattr(irsim_keyboard, handler_id_name, None)
+            if handler_id is not None:
+                canvas.mpl_disconnect(handler_id)
+        irsim_keyboard.close()
+        irsim_environment.keyboard = None
 
     def _set_world_rules(self, irsim_environment: EnvBase) -> None:
         # ir-sim 2.12 has no public setter for these two values when a world is built in

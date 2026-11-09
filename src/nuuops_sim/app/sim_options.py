@@ -3,6 +3,7 @@ from pathlib import Path
 
 from nuuops_sim.api.control_api import DEFAULT_CONTROL_HOST
 from nuuops_sim.app.run_mode import RunMode
+from nuuops_sim.engine import RenderMode
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,3 +23,4 @@ class SimOptions:
     control_host: str = DEFAULT_CONTROL_HOST
     control_port: int | None = None
     is_paused_at_start: bool = False
+    render_mode: RenderMode = RenderMode.HEADLESS

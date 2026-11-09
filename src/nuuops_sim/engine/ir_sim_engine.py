@@ -23,6 +23,7 @@ ENGINE_NAME = "irsim"
 # Largest count the tests exercise. IR-SIM has no hard limit, the LD-90 has two.
 MAX_LASER_COUNT = 2
 STEP_TIME_TOLERANCE_S = 1e-9
+RENDER_PAUSE_S = 0.001
 
 
 class IRSimEngine(SimEnginePort):
@@ -71,6 +72,8 @@ class IRSimEngine(SimEnginePort):
             [self._commanded_linear_m_s, self._commanded_angular_rad_s],
             action_id=scene.robot.id,
         )
+        # No-op when headless. The pause blocks the event loop, so it stays short.
+        scene.irsim_environment.render(RENDER_PAUSE_S)
 
     def true_pose(self) -> Pose:
         state = self._require_scene().robot.state

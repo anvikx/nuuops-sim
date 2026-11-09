@@ -37,7 +37,16 @@ class Rig:
         self.inbox = CommandInbox()
         self.clock = SimClock()
         self.finish_after_ticks = finish_after_ticks
-        names = ("executor", "people", "navigation", "body", "engine", "sensors", "server")
+        names = (
+            "executor",
+            "manual_driver",
+            "people",
+            "navigation",
+            "body",
+            "engine",
+            "sensors",
+            "server",
+        )
         self.mocks = {name: MagicMock() for name in names}
         for name, mock in self.mocks.items():
             self.calls.attach_mock(mock, name)
@@ -78,6 +87,8 @@ def test_one_tick_runs_steps_in_fixed_order(tmp_path: Path):
         "sensors.prime",
         "scenario.apply_due_faults",
         "executor.execute",
+        # After the commands, so a goto in this tick takes control from held keys.
+        "manual_driver.step",
         "people.step",
         "people.obstacle_poses",
         "engine.set_obstacle_poses",

@@ -76,6 +76,9 @@ class SimRuntime:
         self._scenario.apply_due_faults(now_us)
         for queued in parts.inbox.drain():
             parts.executor.execute(queued.session_id, queued.command)
+        # After the commands, so a goto in this tick takes control from held keys.
+        if parts.manual_driver is not None:
+            parts.manual_driver.step()
 
         parts.people.step(dt_s)
         parts.engine.set_obstacle_poses(parts.people.obstacle_poses())

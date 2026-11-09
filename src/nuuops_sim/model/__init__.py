@@ -15,6 +15,7 @@ from nuuops_sim.model.goal import Goal
 from nuuops_sim.model.laser_scan import LaserScan
 from nuuops_sim.model.laser_spec import LaserSpec
 from nuuops_sim.model.localization_estimate import LocalizationEstimate
+from nuuops_sim.model.manual_drive_request import ManualDriveRequest
 from nuuops_sim.model.map_point_cell import MAP_POINT_CELL_MM
 from nuuops_sim.model.obstacle_pose import ObstaclePose
 from nuuops_sim.model.odometry import Odometry
@@ -46,6 +47,7 @@ __all__ = [
     "LaserScan",
     "LaserSpec",
     "LocalizationEstimate",
+    "ManualDriveRequest",
     "ObstaclePose",
     "Odometry",
     "PatrolMode",

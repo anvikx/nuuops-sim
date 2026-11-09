@@ -11,6 +11,7 @@ from nuuops_sim.app.run_mode import RunMode
 from nuuops_sim.app.sim_application import SimApplication
 from nuuops_sim.app.sim_options import SimOptions
 from nuuops_sim.config.config_load_error import ConfigLoadError
+from nuuops_sim.engine import RenderMode
 from nuuops_sim.protocol.arcl_server import DEFAULT_ARCL_PORT
 from nuuops_sim.scenario.scenario_result import ScenarioResult
 
@@ -22,6 +23,8 @@ DEFAULT_ARCL_HOST = "127.0.0.1"
 EXIT_CODE_INTERRUPTED = 130
 EXIT_CODE_BAD_INPUT = 2
 LOG_FORMAT = "%(levelname)s %(name)s: %(message)s"
+# Relative to --root. No checks, so the robot waits for NuuOps until the sim is stopped.
+DEFAULT_SCENARIO_PATH = Path("scenarios") / "idle.yaml"
 
 
 def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -29,7 +32,9 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         prog="nuuops-sim",
         description="Simulated Omron LD-90 that speaks ARCL over TCP.",
     )
-    parser.add_argument("--scenario", type=Path, required=True, help="scenario YAML file")
+    parser.add_argument(
+        "--scenario", type=Path, default=None, help=f"default: <root>/{DEFAULT_SCENARIO_PATH}"
+    )
     parser.add_argument("--mode", type=RunMode, choices=list(RunMode), default=RunMode.REAL_TIME)
     parser.add_argument("--arcl-host", default=DEFAULT_ARCL_HOST)
     parser.add_argument("--arcl-port", type=int, default=DEFAULT_ARCL_PORT)
@@ -44,6 +49,14 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--control-host", default=DEFAULT_CONTROL_HOST)
     parser.add_argument(
         "--start-paused", action="store_true", help="wait for POST /resume or /step to begin"
+    )
+    parser.add_argument(
+        "--view",
+        dest="render_mode",
+        action="store_const",
+        const=RenderMode.WINDOW,
+        default=RenderMode.HEADLESS,
+        help="show the IR-SIM window, W S A D drive when idle (needs a display)",
     )
     parser.add_argument(
         "--root", type=Path, default=Path.cwd(), help="folder with profiles/, maps/ and runs/"
@@ -72,7 +85,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     _reset_logging()
     args = _parse_args(argv)
     options = SimOptions(
-        scenario_path=args.scenario,
+        scenario_path=args.scenario or args.root / DEFAULT_SCENARIO_PATH,
         root_dir=args.root,
         mode=args.mode,
         arcl_host=args.arcl_host,
@@ -83,6 +96,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         control_host=args.control_host,
         control_port=args.control_port,
         is_paused_at_start=args.start_paused,
+        render_mode=args.render_mode,
     )
     try:
         result = asyncio.run(SimApplication(options).run())
