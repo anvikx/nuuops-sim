@@ -8,3 +8,5 @@ __pycache__/
 /runs/
 # pysocialforce opens a log file in the working directory at import.
 file.log
+# Broker CA, keys and password file from docker/mqtt/make-secrets.sh.
+/docker/mqtt/secrets/

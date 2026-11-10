@@ -1,5 +1,5 @@
-# Image tags checked with docker manifest inspect on 2026-11-09. Orion-LD and QuantumLeap are
-# amd64 only (Apple silicon runs them under emulation).
+# Image tags checked with docker manifest inspect on 2026-11-09, Mosquitto with a pull on
+# arm64. Orion-LD and QuantumLeap are amd64 only (Apple silicon runs them under emulation).
 name: nuuops-sim-fiware
 
 services:
@@ -15,6 +15,18 @@ services:
       - "127.0.0.1:7171:7171"
     volumes:
       - sim-runs:/app/runs
+
+  # MQTT broker for --mqtt-url. Opt in: `docker compose --profile mqtt up mosquitto`, after
+  # mqtt/make-secrets.sh. TLS and password login only, as on the robot.
+  mosquitto:
+    image: eclipse-mosquitto:2.0.22
+    profiles: ["mqtt"]
+    ports:
+      # Set NUUOPS_SIM_MQTT_PORT when 8883 is taken, for example by an ssh tunnel to the robot.
+      - "127.0.0.1:${NUUOPS_SIM_MQTT_PORT:-8883}:8883"
+    volumes:
+      - ./mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mqtt/secrets:/mqtt-secrets:ro
 
   mongo:
     image: mongo:4.4.29
