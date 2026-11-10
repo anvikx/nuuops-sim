@@ -260,10 +260,11 @@ class SimApplication:
             server.add_line_listener(evaluator)
         runner = ScenarioRunner(spec.name, spec.faults, targets, evaluators)
         player = ScriptedCommandPlayer(spec.commands, ArclCommandParser(), inbox)
-        if self._options.mode is RunMode.FREE_RUN:
-            tap = ScriptedWireTap(formatter, evaluators)
-            robot.navigation.add_listener(tap)
-            robot.docking.add_listener(tap)
+        # Previously only free run had the tap. broadcast sends only to logged in sessions, so
+        # a real time run with no client failed every line check.
+        tap = ScriptedWireTap(formatter, evaluators, server.has_logged_in_session)
+        robot.navigation.add_listener(tap)
+        robot.docking.add_listener(tap)
         return runner, ScriptedScenarioHooks(runner, player)
 
     def _after_sensor_steppers(

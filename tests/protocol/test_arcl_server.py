@@ -54,6 +54,20 @@ def test_client_at_password_prompt_gets_no_broadcast() -> None:
     run_scenario(scenario)
 
 
+def test_only_a_logged_in_client_counts_as_logged_in() -> None:
+    # The scripted wire tap uses this to show pushes to the checks only when no client gets them.
+    async def scenario() -> None:
+        async with started_server() as rig:
+            waiting = await rig.connect()
+            assert await waiting.read_line() == "Enter password:"
+            assert not rig.server.has_logged_in_session()
+
+            await rig.connect_logged_in()
+            assert rig.server.has_logged_in_session()
+
+    run_scenario(scenario)
+
+
 def test_disconnected_client_is_removed_and_others_still_get_pushes() -> None:
     async def scenario() -> None:
         async with started_server() as rig:

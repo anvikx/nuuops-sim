@@ -18,6 +18,7 @@ from nuuops_sim.protocol.mqtt_connection import MqttConnection
 from nuuops_sim.protocol.mqtt_message import MqttMessage
 from nuuops_sim.protocol.mqtt_settings import MqttSettings
 from nuuops_sim.protocol.mqtt_topics import STATUS_TOPIC
+from nuuops_sim.runtime.free_run_pacer import FreeRunPacer
 from nuuops_sim.runtime.sim_runtime import SimRuntime
 from nuuops_sim.scenario.scenario_result import ScenarioResult
 
@@ -88,6 +89,19 @@ def _options(root_dir: Path, scenario: str, run_log: Path | None = None) -> SimO
 
 def test_goto_arrive_passes_in_free_run(root_dir: Path) -> None:
     result = _run(_options(root_dir, "goto-arrive"))
+
+    assert result.exit_code() == 0
+
+
+def test_goto_arrive_passes_in_real_time_with_no_client(
+    root_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The mode changes only the pacing, so the checks must see the same lines. Free run pacing
+    # keeps the test fast and leaves the real time wiring under test.
+    monkeypatch.setattr(sim_application, "RealTimePacer", FreeRunPacer)
+    options = replace(_options(root_dir, "goto-arrive"), mode=RunMode.REAL_TIME)
+
+    result = _run(options)
 
     assert result.exit_code() == 0
 

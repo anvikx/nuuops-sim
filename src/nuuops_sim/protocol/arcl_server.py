@@ -76,6 +76,9 @@ class ArclServer(ArclFaultTarget):
         """Queue a reply for one session. It goes out at the next flush that finds it due."""
         self._outbox.enqueue(session_id, text)
 
+    def has_logged_in_session(self) -> bool:
+        return any(session.is_logged_in for session in self._sessions_by_id.values())
+
     def broadcast(self, text: str) -> None:
         """Queue a push for logged in sessions only. A client at the password prompt gets nothing.
 
