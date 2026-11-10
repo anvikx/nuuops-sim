@@ -7,7 +7,7 @@ class RunLogReader:
     """Reads records back from a run log file that RunLogWriter is still appending to.
 
     Every write is one whole line followed by a flush on the same thread, so a read never
-    sees half a record. ponytail: each page scans the file from the top, so a very long run
+    sees half a record. Each page scans the file from the top, so a very long run
     costs O(file) per call. Add a line offset index if that shows up.
     """
 

@@ -36,7 +36,7 @@ class PahoMqttConnection(MqttConnection):
     paho runs the socket in its own thread (loop_start). publish() only queues the packet, and
     received messages wait in a bounded queue until the tick loop takes them.
 
-    ponytail: paho does not bound its QoS 0 out queue. A stuck socket is dropped after 1.5 x
+    paho does not bound its QoS 0 out queue. A stuck socket is dropped after 1.5 x
     KEEPALIVE_S, which caps it at about 45 s of telemetry. Add a backlog check if a slow broker
     shows up.
     """

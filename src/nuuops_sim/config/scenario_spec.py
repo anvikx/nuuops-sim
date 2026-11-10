@@ -20,7 +20,7 @@ class ScenarioSpec(BaseModel):
     people: tuple[PersonSpec, ...] = ()
     faults: tuple[ScheduledFault, ...] = ()
     commands: tuple[ScheduledCommand, ...] = ()
-    # ponytail: one check type for now, widen to a discriminated union when a second exists.
+    # One check type for now. Widen to a discriminated union when a second exists.
     checks: tuple[ArclLinesInOrderCheck, ...] = ()
 
     def to_pose(self) -> Pose:

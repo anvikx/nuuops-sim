@@ -61,7 +61,7 @@ class LaserSensor:
 
     def _scan_on_period(self, stamp_us: int) -> None:
 
-        # ponytail: at most one scan per call, so the ceiling is one scan per tick (10 Hz
+        # At most one scan per call, so the ceiling is one scan per tick (10 Hz
         # at 100 ms ticks). A faster laser is under-sampled. Add a scan-per-sub-step loop
         # if a 25 Hz laser must be modelled. The carry-over keeps slower rates exact.
         self._seconds_since_scan_s = max(0.0, self._seconds_since_scan_s - self._scan_period_s)
