@@ -16,6 +16,7 @@ The simulator loads a real MobilePlanner map, plans and follows paths, simulates
 * [Faults](#faults)
 * [Control API](#control-api)
 * [FIWARE writer](#fiware-writer)
+* [MQTT telemetry](#mqtt-telemetry)
 * [Robot profile and maps](#robot-profile-and-maps)
 * [Architecture](#architecture)
 * [Docker](#docker)
@@ -37,6 +38,7 @@ The simulator loads a real MobilePlanner map, plans and follows paths, simulates
 * Fault injection: E-stop, blocked goal, failed drive, blind laser, forced localization score, and ARCL link faults (delay, drop, reorder, disconnect).
 * An optional HTTP control API to pause, step, stop, inject faults and read the run log.
 * An optional writer for NGSI-LD sensor entities in Orion-LD.
+* Optional MQTT telemetry over TLS: pose, status and localization score, on the topics NuuOps reads.
 * An optional live view in the IR-SIM window, with keyboard driving.
 * Repeatable runs: one seed per scenario, a virtual clock, and a JSON Lines run log.
 
@@ -116,6 +118,8 @@ uv run nuuops-sim [options]
 | `--arcl-port PORT` | `7171` | ARCL listen port. |
 | `--run-log PATH` | `runs/<scenario>.jsonl` | Run log file. |
 | `--orion-url URL` | off | Turns on the Orion-LD writer. |
+| `--mqtt-url URL` | off | Turns on MQTT telemetry, `mqtts://host[:port]`. Port 8883 by default. |
+| `--mqtt-ca-file PATH` | `<root>/docker/mqtt/secrets/ca.crt` | CA that signed the broker certificate. |
 | `--control-port PORT` | off | Turns on the HTTP control API. |
 | `--control-host HOST` | `127.0.0.1` | Control API listen address. |
 | `--start-paused` | off | Starts with the tick loop paused. |
@@ -125,6 +129,8 @@ uv run nuuops-sim [options]
 | Environment variable | Default | Description |
 | --- | --- | --- |
 | `NUUOPS_SIM_ARCL_PASSWORD` | `nuuops` | ARCL login password. Set it whenever the port is reachable from other machines. |
+| `NUUOPS_SIM_MQTT_USERNAME` | none | MQTT login. Needed with `--mqtt-url`. |
+| `NUUOPS_SIM_MQTT_PASSWORD` | none | MQTT password. Needed with `--mqtt-url`. Never a CLI argument, because `ps` shows arguments. |
 
 Exit codes:
 
@@ -132,7 +138,7 @@ Exit codes:
 | --- | --- |
 | 0 | The run ended and every check passed. |
 | 1 | At least one check failed. |
-| 2 | The sim could not start: bad scenario, profile or map, or an OS error such as a port in use. |
+| 2 | The sim could not start: bad scenario, profile or map, a bad `--mqtt-url`, a missing MQTT login or CA file, or an OS error such as a port in use. |
 | 130 | Stopped with Ctrl+C. |
 
 ## ARCL interface
@@ -217,6 +223,10 @@ Faults come from a scenario (`faults`, with `at_s`) or from `POST /faults` on th
 | `drop_next_lines` | `count` |
 | `reorder_next_lines` | `count` (at least 2) |
 | `drop_connection` | none |
+| `stall_telemetry` | `hold_s`. Sends no MQTT message for that time. Needs `--mqtt-url`. |
+| `step_back_clock` | `step_ms`. Moves the MQTT `upd` clock back. Needs `--mqtt-url`. |
+
+Without `--mqtt-url`, an MQTT fault is logged and ignored, so the rest of the scenario still runs.
 
 `faultsGet` lists the active robot faults as `Kind:subject`, for example `LaserBlind:<laser name>`.
 
@@ -247,6 +257,45 @@ Entities:
 * `urn:ngsi-ld:Microphone:SP22:001`
 
 `docker/compose.yaml` starts a local FIWARE stack: Orion-LD, MongoDB, a JSON-LD context server, QuantumLeap, CrateDB, and a one shot job that creates the QuantumLeap subscription. The Orion-LD and QuantumLeap images are amd64 only.
+
+## MQTT telemetry
+
+With `--mqtt-url`, the sim publishes the robot telemetry to an MQTT broker over TLS, with a username and password, like the robot. Publishing runs on the paho network thread, so the tick loop never waits on the broker, and a run gives the same result with or without MQTT.
+
+| Topic | Payload | When |
+| --- | --- | --- |
+| `itk/dt/robot/status` | `upd`, `status`, `state_of_charge`, `temperature` (`-127` when absent) | Every 0.2 s |
+| `itk/dt/robot/pose` | `upd`, `x`, `y` (mm), `th` (degrees) | Every 0.13 s while the robot moves, at once when a move starts, and once when it ends |
+| `itk/dt/dataStore/value/LaserLocalizationScore` | `upd`, `value` (percent as text, for example `"47"`) | At the interval a client asks for on `itk/cmd/dataStore/subscribe/req/LaserLocalizationScore` |
+
+`upd` is wall time in epoch ms, and it rises on each topic. The rates, the status words and the score format are assumed until they are recorded from the robot broker.
+
+Local broker, one time setup (needs Docker and OpenSSL 3 or later. macOS ships LibreSSL, so use `brew install openssl`):
+
+```sh
+NUUOPS_SIM_MQTT_USERNAME=sim NUUOPS_SIM_MQTT_PASSWORD='<password>' docker/mqtt/make-secrets.sh
+docker compose -f docker/compose.yaml --profile mqtt up -d mosquitto
+```
+
+Stop it with `docker compose -f docker/compose.yaml --profile mqtt down`. Without `--profile mqtt`, `down` leaves the broker running.
+
+The script writes a CA, a server certificate (SANs `127.0.0.1`, `localhost`, `mosquitto`) and the password file to `docker/mqtt/secrets/`, which git ignores. It deletes the CA key after it signs, because the broker mounts that folder. For a new certificate, delete the folder and run the script again. The broker listens on `127.0.0.1:8883` only. Set `NUUOPS_SIM_MQTT_PORT` when 8883 is taken, for example by an ssh tunnel to the robot.
+
+```sh
+NUUOPS_SIM_MQTT_USERNAME=sim NUUOPS_SIM_MQTT_PASSWORD='<password>' \
+  uv run nuuops-sim --mqtt-url mqtts://127.0.0.1:8883
+```
+
+NuuOps connects with `MQTT_HOST=127.0.0.1`, `MQTT_PORT=8883`, the same `MQTT_USERNAME` and `MQTT_PASSWORD`, and `MQTT_TRUST_SELF_SIGNED=true`.
+
+NuuOps asks for the localization score once, when it connects, and the request is not retained. After a sim restart, restart NuuOps (or the broker) so it asks again. The sim ignores an interval below 100 ms. On shutdown the sim waits at most 2 s for the MQTT thread.
+
+Broker round trip test, with the broker up:
+
+```sh
+NUUOPS_SIM_MQTT_TEST_URL=mqtts://127.0.0.1:8883 NUUOPS_SIM_MQTT_USERNAME=sim \
+  NUUOPS_SIM_MQTT_PASSWORD='<password>' uv run pytest -m broker tests/broker --no-cov
+```
 
 ## Robot profile and maps
 
@@ -295,7 +344,7 @@ Tick order:
 4. Move the people and pass their poses to the engine.
 5. Navigation sets the drive command, and the body applies limits, ramps and the watchdog.
 6. The engine steps the world.
-7. Sensors read the new world. Then docking, telemetry and the Orion-LD writer step.
+7. Sensors read the new world. Then docking, telemetry, the Orion-LD writer and the MQTT publisher step.
 8. Navigation judges the result (arrival, failure, end of a stop).
 9. Flush ARCL output, write the tick record, evaluate checks.
 

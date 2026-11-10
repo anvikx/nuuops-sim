@@ -113,8 +113,8 @@ class ArclLineFormatter:
 
     def format_status(self, telemetry: RobotTelemetry) -> tuple[str, ...]:
         """Lines of the status reply, in the order the real robot sends them."""
-        status_text = self._status_text(telemetry)
-        temperature = self._temperature_reading(telemetry)
+        status_text = self.status_text(telemetry)
+        temperature = self.temperature_reading(telemetry)
         pose = telemetry.pose
         return (
             f"{prefixes.EXTENDED_STATUS} {status_text}",
@@ -128,10 +128,10 @@ class ArclLineFormatter:
     def format_one_line_status(self, telemetry: RobotTelemetry) -> str:
         """Same fields as format_status, joined on one line (vault arcl_commands.md:570)."""
         return (
-            f"{prefixes.STATUS} {self._status_text(telemetry)} "
+            f"{prefixes.STATUS} {self.status_text(telemetry)} "
             f"{prefixes.BATTERY_STATE_OF_CHARGE} {telemetry.state_of_charge_percent:.1f} "
             f"{prefixes.LOCATION} {self._format_pose(telemetry.pose)} "
-            f"{prefixes.TEMPERATURE} {self._temperature_reading(telemetry)}"
+            f"{prefixes.TEMPERATURE} {self.temperature_reading(telemetry)}"
         )
 
     def goal_info(self, goal: Goal) -> list[str]:
@@ -200,13 +200,15 @@ class ArclLineFormatter:
             f'"{fault_name}" "{fault_name}" false false true'
         )
 
-    def _temperature_reading(self, telemetry: RobotTelemetry) -> int:
+    def temperature_reading(self, telemetry: RobotTelemetry) -> int:
+        """Public, like status_text: the MQTT status payload sends the same value."""
         temperature_deg_c = telemetry.temperature_deg_c
         if temperature_deg_c is None:
             return prefixes.NO_TEMPERATURE_READING
         return round(temperature_deg_c)
 
-    def _status_text(self, telemetry: RobotTelemetry) -> str:
+    def status_text(self, telemetry: RobotTelemetry) -> str:
+        """Public because the MQTT status payload reuses the ARCL wording."""
         if telemetry.docking_state in _DOCKING_STATES_IN_STATUS:
             return self._docking_words(
                 telemetry.docking_state, telemetry.forced_docking_state, telemetry.charge_state

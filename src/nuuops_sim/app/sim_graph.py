@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from nuuops_sim.api.control_api import ControlApi
 from nuuops_sim.log.run_log_writer import RunLogWriter
 from nuuops_sim.protocol.arcl_server import ArclServer
+from nuuops_sim.protocol.mqtt_telemetry_publisher import MqttTelemetryPublisher
 from nuuops_sim.protocol.sensor_entity_writer import SensorEntityWriter
 from nuuops_sim.runtime.after_sensor_stepper import AfterSensorStepper
 from nuuops_sim.runtime.sim_runtime import SimRuntime
@@ -21,4 +22,5 @@ class SimGraph:
     sensors: RobotSensors
     telemetry_source: AfterSensorStepper
     entity_writer: SensorEntityWriter | None
+    mqtt_publisher: MqttTelemetryPublisher | None
     control_api: ControlApi | None

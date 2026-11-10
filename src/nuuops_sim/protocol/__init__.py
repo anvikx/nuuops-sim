@@ -23,13 +23,23 @@ from nuuops_sim.protocol.goto_point_command import GotoPointCommand
 from nuuops_sim.protocol.line_too_long_error import LineTooLongError
 from nuuops_sim.protocol.malformed_command import MalformedCommand
 from nuuops_sim.protocol.map_object_info_command import MapObjectInfoCommand
+from nuuops_sim.protocol.mqtt_connection import MqttConnection
+from nuuops_sim.protocol.mqtt_device_clock import MqttDeviceClock
+from nuuops_sim.protocol.mqtt_message import MqttMessage
+from nuuops_sim.protocol.mqtt_payload_builder import MqttPayloadBuilder
+from nuuops_sim.protocol.mqtt_settings import MqttSettings
+from nuuops_sim.protocol.mqtt_telemetry_publisher import MqttTelemetryPublisher
+from nuuops_sim.protocol.mqtt_topic_schedule import MqttTopicSchedule
 from nuuops_sim.protocol.ngsi_ld_http_client import NgsiLdHttpClient
 from nuuops_sim.protocol.ngsi_ld_request_error import NgsiLdRequestError
 from nuuops_sim.protocol.one_line_status_command import OneLineStatusCommand
 from nuuops_sim.protocol.outbound_line import OutboundLine
+from nuuops_sim.protocol.paho_mqtt_connection import PahoMqttConnection
 from nuuops_sim.protocol.patrol_command import PatrolCommand
+from nuuops_sim.protocol.period_timer import PeriodTimer
 from nuuops_sim.protocol.query_motors_command import QueryMotorsCommand
 from nuuops_sim.protocol.queued_arcl_command import QueuedArclCommand
+from nuuops_sim.protocol.score_request_parser import ScoreRequestParser
 from nuuops_sim.protocol.sensor_entity_builder import SensorEntityBuilder
 from nuuops_sim.protocol.sensor_entity_writer import SensorEntityWriter
 from nuuops_sim.protocol.status_command import StatusCommand
@@ -62,13 +72,23 @@ __all__ = [
     "LineTooLongError",
     "MalformedCommand",
     "MapObjectInfoCommand",
+    "MqttConnection",
+    "MqttDeviceClock",
+    "MqttMessage",
+    "MqttPayloadBuilder",
+    "MqttSettings",
+    "MqttTelemetryPublisher",
+    "MqttTopicSchedule",
     "NgsiLdHttpClient",
     "NgsiLdRequestError",
     "OneLineStatusCommand",
     "OutboundLine",
+    "PahoMqttConnection",
     "PatrolCommand",
+    "PeriodTimer",
     "QueryMotorsCommand",
     "QueuedArclCommand",
+    "ScoreRequestParser",
     "SensorEntityBuilder",
     "SensorEntityWriter",
     "StatusCommand",

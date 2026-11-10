@@ -1,4 +1,5 @@
 import asyncio
+import threading
 from dataclasses import replace
 from pathlib import Path
 
@@ -7,10 +8,16 @@ import pytest
 from matplotlib import pyplot
 from matplotlib.backend_bases import CloseEvent
 
+from nuuops_sim.app import sim_application
 from nuuops_sim.app.run_mode import RunMode
 from nuuops_sim.app.sim_application import SimApplication
 from nuuops_sim.app.sim_options import SimOptions
 from nuuops_sim.engine import IRSimEngine, RenderMode
+from nuuops_sim.log.run_log_writer import RunLogWriter
+from nuuops_sim.protocol.mqtt_connection import MqttConnection
+from nuuops_sim.protocol.mqtt_message import MqttMessage
+from nuuops_sim.protocol.mqtt_settings import MqttSettings
+from nuuops_sim.protocol.mqtt_topics import STATUS_TOPIC
 from nuuops_sim.runtime.sim_runtime import SimRuntime
 from nuuops_sim.scenario.scenario_result import ScenarioResult
 
@@ -20,6 +27,39 @@ UNREACHABLE_ORION_URL = "http://127.0.0.1:9"
 TICK_FAILURE = "tick failed"
 # goto-arrive needs about 6 s to arrive, so a close at tick 10 comes first.
 CLOSE_AT_TICK = 10
+MQTT_STOP_FAILURE = "mqtt stop failed"
+BROKER = MqttSettings("127.0.0.1", 18883, "sim", LOGIN_SECRET, Path("ca.crt"))
+
+
+class RecordingMqttConnection(MqttConnection):
+    """Stands in for PahoMqttConnection: records what the app does with the connection."""
+
+    def __init__(self, *, is_stop_failing: bool = False) -> None:
+        self.published: list[MqttMessage] = []
+        self.calls: list[str] = []
+        self.stop_thread: threading.Thread | None = None
+        self._is_stop_failing = is_stop_failing
+
+    def start(self) -> None:
+        self.calls.append("start")
+
+    def stop(self) -> None:
+        self.calls.append("stop")
+        self.stop_thread = threading.current_thread()
+        if self._is_stop_failing:
+            raise RuntimeError(MQTT_STOP_FAILURE)
+
+    def publish(self, topic: str, payload: bytes) -> None:
+        self.published.append(MqttMessage(topic, payload))
+
+    def take_messages(self) -> list[MqttMessage]:
+        return []
+
+
+def _use_mqtt_connection(
+    monkeypatch: pytest.MonkeyPatch, connection: RecordingMqttConnection
+) -> None:
+    monkeypatch.setattr(sim_application, "PahoMqttConnection", lambda *_: connection)
 
 
 @pytest.fixture
@@ -86,6 +126,53 @@ def test_tick_exception_still_closes_the_run_log(
         _run(_options(root_dir, "goto-arrive", run_log))
 
     assert run_log.exists()
+
+
+def test_mqtt_publishes_without_changing_the_run(
+    root_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plain, with_mqtt = root_dir / "plain.jsonl", root_dir / "mqtt.jsonl"
+    connection = RecordingMqttConnection()
+    _use_mqtt_connection(monkeypatch, connection)
+
+    _run(_options(root_dir, "goto-arrive", plain))
+    result = _run(replace(_options(root_dir, "goto-arrive", with_mqtt), mqtt_settings=BROKER))
+
+    assert result.exit_code() == 0
+    assert plain.read_text() == with_mqtt.read_text()
+    assert any(message.topic == STATUS_TOPIC for message in connection.published)
+    assert connection.calls == ["start", "stop"]
+
+
+def test_mqtt_stop_runs_off_the_event_loop(root_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # paho joins its network thread on stop, which waits out a pending connect.
+    connection = RecordingMqttConnection()
+    _use_mqtt_connection(monkeypatch, connection)
+
+    _run(replace(_options(root_dir, "goto-arrive"), mqtt_settings=BROKER))
+
+    assert connection.stop_thread is not None
+    assert connection.stop_thread is not threading.main_thread()
+
+
+def test_mqtt_stop_failure_still_closes_the_run_log(
+    root_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The run log closes last, so a close proves that every other stop ran too.
+    closed_logs: list[RunLogWriter] = []
+    close = RunLogWriter.close
+
+    def record_close(run_log: RunLogWriter) -> None:
+        closed_logs.append(run_log)
+        close(run_log)
+
+    monkeypatch.setattr(RunLogWriter, "close", record_close)
+    _use_mqtt_connection(monkeypatch, RecordingMqttConnection(is_stop_failing=True))
+
+    with pytest.raises(RuntimeError, match=MQTT_STOP_FAILURE):
+        _run(replace(_options(root_dir, "goto-arrive"), mqtt_settings=BROKER))
+
+    assert len(closed_logs) == 1
 
 
 def test_stop_interrupts_goto_passes_in_free_run(root_dir: Path) -> None:

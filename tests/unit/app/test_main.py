@@ -4,7 +4,13 @@ from pathlib import Path
 import pytest
 
 from nuuops_sim.app import main as main_module
-from nuuops_sim.app.main import DEFAULT_SCENARIO_PATH, EXIT_CODE_BAD_INPUT, main
+from nuuops_sim.app.main import (
+    DEFAULT_SCENARIO_PATH,
+    EXIT_CODE_BAD_INPUT,
+    MQTT_PASSWORD_ENV_NAME,
+    MQTT_USERNAME_ENV_NAME,
+    main,
+)
 from nuuops_sim.app.sim_options import SimOptions
 from nuuops_sim.config import ScenarioLoader
 from nuuops_sim.engine import RenderMode
@@ -93,3 +99,89 @@ def test_shipped_idle_scenario_runs_until_stopped() -> None:
 
     assert spec.checks == ()
     assert spec.commands == ()
+
+
+MQTT_SECRET = "from-the-environment"  # noqa: S105
+
+
+def _set_mqtt_login(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(MQTT_USERNAME_ENV_NAME, "sim")
+    monkeypatch.setenv(MQTT_PASSWORD_ENV_NAME, MQTT_SECRET)
+
+
+def test_mqtt_is_off_without_the_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen_options: list[SimOptions] = []
+    monkeypatch.setattr(main_module, "SimApplication", _recorder_of(seen_options))
+
+    main(["--root", str(tmp_path)])
+
+    assert seen_options[0].mqtt_settings is None
+
+
+def test_mqtt_login_comes_from_the_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # ps shows CLI arguments, so the password is never one.
+    _set_mqtt_login(monkeypatch)
+    seen_options: list[SimOptions] = []
+    monkeypatch.setattr(main_module, "SimApplication", _recorder_of(seen_options))
+
+    default_ca = tmp_path / "docker" / "mqtt" / "secrets" / "ca.crt"
+    default_ca.parent.mkdir(parents=True)
+    default_ca.touch()
+
+    main(["--root", str(tmp_path), "--mqtt-url", "mqtts://127.0.0.1:18883"])
+
+    settings = seen_options[0].mqtt_settings
+    assert settings is not None
+    assert (settings.username, settings.password) == ("sim", MQTT_SECRET)
+    assert settings.port == 18883
+    assert settings.ca_file == default_ca
+
+
+@pytest.mark.parametrize("missing_name", [MQTT_USERNAME_ENV_NAME, MQTT_PASSWORD_ENV_NAME])
+def test_mqtt_url_without_login_exits_with_bad_input_code(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    missing_name: str,
+) -> None:
+    _set_mqtt_login(monkeypatch)
+    monkeypatch.delenv(missing_name)
+
+    exit_code = main(["--root", str(tmp_path), "--mqtt-url", "mqtts://127.0.0.1"])
+
+    assert exit_code == EXIT_CODE_BAD_INPUT
+    assert missing_name in capsys.readouterr().err
+
+
+def test_bad_mqtt_url_exits_with_bad_input_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _set_mqtt_login(monkeypatch)
+
+    exit_code = main(["--root", str(tmp_path), "--mqtt-url", "mqtt://127.0.0.1:1883"])
+
+    assert exit_code == EXIT_CODE_BAD_INPUT
+    assert "mqtts://" in capsys.readouterr().err
+
+
+def test_missing_mqtt_ca_file_exits_with_bad_input_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _set_mqtt_login(monkeypatch)
+    missing_ca = tmp_path / "no-ca.crt"
+
+    exit_code = main(
+        [
+            "--root",
+            str(tmp_path),
+            "--mqtt-url",
+            "mqtts://127.0.0.1",
+            "--mqtt-ca-file",
+            str(missing_ca),
+        ]
+    )
+
+    assert exit_code == EXIT_CODE_BAD_INPUT
+    assert str(missing_ca) in capsys.readouterr().err

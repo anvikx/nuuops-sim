@@ -24,6 +24,8 @@ from nuuops_sim.config.scenario_spec import ScenarioSpec
 from nuuops_sim.config.scheduled_command import ScheduledCommand
 from nuuops_sim.config.scheduled_fault import ScheduledFault
 from nuuops_sim.config.sourced_float import SourcedFloat
+from nuuops_sim.config.stall_telemetry_fault import StallTelemetryFault
+from nuuops_sim.config.step_back_clock_fault import StepBackClockFault
 from nuuops_sim.config.unknown_profile_value_error import UnknownProfileValueError
 from nuuops_sim.config.value_source import ValueSource
 
@@ -54,6 +56,8 @@ __all__ = [
     "ScheduledCommand",
     "ScheduledFault",
     "SourcedFloat",
+    "StallTelemetryFault",
+    "StepBackClockFault",
     "UnknownProfileValueError",
     "ValueSource",
 ]

@@ -83,6 +83,8 @@ def test_every_fault_type_parses(tmp_path: Path) -> None:
         {"type": "block_goal", "goal_name": "Stage"},
         {"type": "fail_next_drive"},
         {"type": "raise_estop", "hold_s": 1},
+        {"type": "stall_telemetry", "hold_s": 12},
+        {"type": "step_back_clock", "step_ms": 500},
     ]
     path = _mutated(
         tmp_path,

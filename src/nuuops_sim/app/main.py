@@ -13,12 +13,19 @@ from nuuops_sim.app.sim_options import SimOptions
 from nuuops_sim.config.config_load_error import ConfigLoadError
 from nuuops_sim.engine import RenderMode
 from nuuops_sim.protocol.arcl_server import DEFAULT_ARCL_PORT
+from nuuops_sim.protocol.mqtt_settings import MqttSettings
 from nuuops_sim.scenario.scenario_result import ScenarioResult
 
 ARCL_LOGIN_ENV_NAME = "NUUOPS_SIM_ARCL_PASSWORD"
 # Development default for the loopback listener. The robot profile has no ARCL block, so
 # the password comes from the environment or this value, and is never printed.
 DEFAULT_ARCL_PASSWORD = "nuuops"  # noqa: S105
+# Environment only, never CLI arguments: ps shows arguments. No default, the broker has no
+# development login.
+MQTT_USERNAME_ENV_NAME = "NUUOPS_SIM_MQTT_USERNAME"
+MQTT_PASSWORD_ENV_NAME = "NUUOPS_SIM_MQTT_PASSWORD"  # noqa: S105
+# Relative to --root. docker/mqtt/make-secrets.sh writes it.
+DEFAULT_MQTT_CA_PATH = Path("docker") / "mqtt" / "secrets" / "ca.crt"
 DEFAULT_ARCL_HOST = "127.0.0.1"
 EXIT_CODE_INTERRUPTED = 130
 EXIT_CODE_BAD_INPUT = 2
@@ -40,6 +47,15 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--arcl-port", type=int, default=DEFAULT_ARCL_PORT)
     parser.add_argument("--run-log", type=Path, default=None, help="default: runs/<scenario>.jsonl")
     parser.add_argument("--orion-url", default=None, help="enables the Orion-LD writer")
+    parser.add_argument(
+        "--mqtt-url",
+        default=None,
+        help=f"enables MQTT telemetry, mqtts://host[:port], login from {MQTT_USERNAME_ENV_NAME}"
+        f" and {MQTT_PASSWORD_ENV_NAME}",
+    )
+    parser.add_argument(
+        "--mqtt-ca-file", type=Path, default=None, help=f"default: <root>/{DEFAULT_MQTT_CA_PATH}"
+    )
     parser.add_argument(
         "--control-port",
         type=int,
@@ -64,6 +80,23 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _mqtt_settings(args: argparse.Namespace) -> MqttSettings | None:
+    """Raises ValueError for a bad URL, a missing login or CA file, so no run starts half set up."""
+    if args.mqtt_url is None:
+        return None
+    username = os.environ.get(MQTT_USERNAME_ENV_NAME)
+    password = os.environ.get(MQTT_PASSWORD_ENV_NAME)
+    if not username or not password:
+        msg = f"--mqtt-url needs {MQTT_USERNAME_ENV_NAME} and {MQTT_PASSWORD_ENV_NAME}"
+        raise ValueError(msg)
+    ca_file = args.mqtt_ca_file or args.root / DEFAULT_MQTT_CA_PATH
+    settings = MqttSettings.from_url(args.mqtt_url, username, password, ca_file)
+    if not ca_file.is_file():
+        msg = f"MQTT CA file {ca_file} not found, run docker/mqtt/make-secrets.sh"
+        raise ValueError(msg)
+    return settings
+
+
 def _summary(result: ScenarioResult) -> str:
     lines = [f"scenario {result.scenario_name}"]
     for outcome in result.outcomes:
@@ -84,6 +117,11 @@ def _reset_logging() -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     _reset_logging()
     args = _parse_args(argv)
+    try:
+        mqtt_settings = _mqtt_settings(args)
+    except ValueError as error:
+        sys.stderr.write(f"cannot start: {error}\n")
+        return EXIT_CODE_BAD_INPUT
     options = SimOptions(
         scenario_path=args.scenario or args.root / DEFAULT_SCENARIO_PATH,
         root_dir=args.root,
@@ -93,6 +131,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         arcl_password=os.environ.get(ARCL_LOGIN_ENV_NAME, DEFAULT_ARCL_PASSWORD),
         run_log_path=args.run_log,
         orion_url=args.orion_url,
+        mqtt_settings=mqtt_settings,
         control_host=args.control_host,
         control_port=args.control_port,
         is_paused_at_start=args.start_paused,

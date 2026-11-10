@@ -11,6 +11,8 @@ from nuuops_sim.config.fail_next_drive_fault import FailNextDriveFault
 from nuuops_sim.config.force_localization_score_fault import ForceLocalizationScoreFault
 from nuuops_sim.config.raise_estop_fault import RaiseEstopFault
 from nuuops_sim.config.reorder_next_lines_fault import ReorderNextLinesFault
+from nuuops_sim.config.stall_telemetry_fault import StallTelemetryFault
+from nuuops_sim.config.step_back_clock_fault import StepBackClockFault
 
 FaultBody = Annotated[
     DropConnectionFault
@@ -21,6 +23,8 @@ FaultBody = Annotated[
     | BlindLaserFault
     | BlockGoalFault
     | FailNextDriveFault
-    | RaiseEstopFault,
+    | RaiseEstopFault
+    | StallTelemetryFault
+    | StepBackClockFault,
     Field(discriminator="type"),
 ]

@@ -29,7 +29,12 @@ from nuuops_sim.protocol import (
 )
 from nuuops_sim.protocol.fiware_connection import FiwareConnection
 from nuuops_sim.protocol.fiware_entity_ids import FiwareEntityIds
+from nuuops_sim.protocol.mqtt_device_clock import MqttDeviceClock
+from nuuops_sim.protocol.mqtt_payload_builder import MqttPayloadBuilder
+from nuuops_sim.protocol.mqtt_telemetry_publisher import MqttTelemetryPublisher
+from nuuops_sim.protocol.mqtt_topics import LOCALIZATION_SCORE_REQUEST_TOPIC
 from nuuops_sim.protocol.ngsi_ld_http_client import NgsiLdHttpClient
+from nuuops_sim.protocol.paho_mqtt_connection import PahoMqttConnection
 from nuuops_sim.protocol.sensor_entity_builder import SensorEntityBuilder
 from nuuops_sim.protocol.sensor_entity_writer import SensorEntityWriter
 from nuuops_sim.runtime import (
@@ -44,6 +49,7 @@ from nuuops_sim.runtime import (
     TickParticipants,
 )
 from nuuops_sim.scenario.arcl_lines_in_order_evaluator import ArclLinesInOrderEvaluator
+from nuuops_sim.scenario.fault_targets import FaultTargets
 from nuuops_sim.scenario.scenario_result import ScenarioResult
 from nuuops_sim.scenario.scenario_runner import ScenarioRunner
 from nuuops_sim.scenario.scripted_command_player import ScriptedCommandPlayer
@@ -111,11 +117,25 @@ class SimApplication:
             self._control_bound_port = graph.control_api.bound_port
         if graph.entity_writer is not None:
             graph.entity_writer.start()
+        if graph.mqtt_publisher is not None:
+            graph.mqtt_publisher.start()
         self._prepare_first_snapshot(graph)
         if self._options.is_paused_at_start:
             graph.runtime.pause()
 
     async def _stop(self, graph: SimGraph) -> None:
+        try:
+            await self._stop_mqtt(graph)
+        finally:
+            await self._stop_servers(graph)
+
+    async def _stop_mqtt(self, graph: SimGraph) -> None:
+        if graph.mqtt_publisher is None:
+            return
+        # paho joins its network thread, which can wait out a connect to a dead broker.
+        await asyncio.to_thread(graph.mqtt_publisher.stop)
+
+    async def _stop_servers(self, graph: SimGraph) -> None:
         if graph.entity_writer is not None:
             await graph.entity_writer.stop()
         if graph.control_api is not None:
@@ -160,7 +180,9 @@ class SimApplication:
         )
         self._relay_events(robot, server, formatter)
 
-        runner, hooks = self._build_scenario(spec, robot, server, formatter, inbox)
+        mqtt_publisher = self._build_mqtt_publisher(robot.telemetry_source, formatter)
+        targets = FaultTargets(server, robot.sensors, robot.navigation, mqtt_publisher)
+        runner, hooks = self._build_scenario(spec, robot, server, targets, formatter, inbox)
         entity_writer = self._build_entity_writer(robot.telemetry_source)
         participants = TickParticipants(
             inbox,
@@ -171,7 +193,7 @@ class SimApplication:
             robot.engine,
             robot.sensors,
             server,
-            self._after_sensor_steppers(robot, entity_writer),
+            self._after_sensor_steppers(robot, entity_writer, mqtt_publisher),
             robot.manual_driver,
         )
         run_log = self._open_run_log(spec)
@@ -187,6 +209,7 @@ class SimApplication:
             robot.sensors,
             robot.telemetry_source,
             entity_writer,
+            mqtt_publisher,
             control_api,
         )
 
@@ -225,6 +248,7 @@ class SimApplication:
         spec: ScenarioSpec,
         robot: RobotParts,
         server: ArclServer,
+        targets: FaultTargets,
         formatter: ArclLineFormatter,
         inbox: CommandInbox,
     ) -> tuple[ScenarioRunner, ScriptedScenarioHooks]:
@@ -234,9 +258,7 @@ class SimApplication:
         ]
         for evaluator in evaluators:
             server.add_line_listener(evaluator)
-        runner = ScenarioRunner(
-            spec.name, spec.faults, server, robot.sensors, robot.navigation, evaluators
-        )
+        runner = ScenarioRunner(spec.name, spec.faults, targets, evaluators)
         player = ScriptedCommandPlayer(spec.commands, ArclCommandParser(), inbox)
         if self._options.mode is RunMode.FREE_RUN:
             tap = ScriptedWireTap(formatter, evaluators)
@@ -245,7 +267,10 @@ class SimApplication:
         return runner, ScriptedScenarioHooks(runner, player)
 
     def _after_sensor_steppers(
-        self, robot: RobotParts, entity_writer: SensorEntityWriter | None
+        self,
+        robot: RobotParts,
+        entity_writer: SensorEntityWriter | None,
+        mqtt_publisher: MqttTelemetryPublisher | None,
     ) -> tuple[AfterSensorStepper, ...]:
         steppers: list[AfterSensorStepper] = [robot.docking, robot.telemetry_source]
         if robot.planned_path_view is not None:
@@ -253,6 +278,9 @@ class SimApplication:
         # Orion-LD writer is opt in (--orion-url). It reads the snapshot, so it runs last.
         if entity_writer is not None:
             steppers.append(entity_writer)
+        # MQTT is opt in too (--mqtt-url), and also reads the snapshot.
+        if mqtt_publisher is not None:
+            steppers.append(mqtt_publisher)
         return tuple(steppers)
 
     def _build_control_api(
@@ -276,6 +304,17 @@ class SimApplication:
         client = NgsiLdHttpClient(FiwareConnection(base_url=orion_url))
         builder = SensorEntityBuilder(FiwareEntityIds())
         return SensorEntityWriter(telemetry, builder, client, WallClock().now)
+
+    def _build_mqtt_publisher(
+        self, telemetry: TelemetryPort, formatter: ArclLineFormatter
+    ) -> MqttTelemetryPublisher | None:
+        settings = self._options.mqtt_settings
+        if settings is None:
+            return None
+        connection = PahoMqttConnection(settings, (LOCALIZATION_SCORE_REQUEST_TOPIC,))
+        return MqttTelemetryPublisher(
+            telemetry, connection, MqttPayloadBuilder(formatter), MqttDeviceClock(WallClock().now)
+        )
 
     def _build_pacer(self) -> Pacer:
         if self._options.mode is RunMode.REAL_TIME:

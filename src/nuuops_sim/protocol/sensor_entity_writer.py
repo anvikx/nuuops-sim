@@ -7,13 +7,12 @@ from datetime import datetime
 from nuuops_sim.port.telemetry_port import TelemetryPort
 from nuuops_sim.protocol.ngsi_ld_http_client import NgsiLdHttpClient
 from nuuops_sim.protocol.ngsi_ld_request_error import NgsiLdRequestError
+from nuuops_sim.protocol.period_timer import PeriodTimer
 from nuuops_sim.protocol.sensor_entity_builder import JsonObject, SensorEntityBuilder
 
 _LOG = logging.getLogger(__name__)
 UPSERT_PATH = "/ngsi-ld/v1/entityOperations/upsert"
 CREATE_PATH = "/ngsi-ld/v1/entities"
-# 50 ticks of 0.1 s sum to 4.999999999999998, so a plain >= would slip a whole tick.
-_TIME_EPSILON_S = 1e-9
 
 
 class SensorEntityWriter:
@@ -44,9 +43,8 @@ class SensorEntityWriter:
         self._builder = builder
         self._client = client
         self._wall_clock = wall_clock
-        self._period_s = period_s
+        self._timer = PeriodTimer(period_s)
         self._queue: asyncio.Queue[list[JsonObject]] = asyncio.Queue(maxsize=queue_capacity)
-        self._elapsed_s = 0.0
         self._is_robot_seeded = False
         self._sender: asyncio.Task[None] | None = None
         self.dropped_write_count = 0
@@ -66,13 +64,9 @@ class SensorEntityWriter:
             await sender
 
     def step(self, dt_s: float) -> None:
-        self._elapsed_s += dt_s
-        if self._elapsed_s < self._period_s - _TIME_EPSILON_S:
+        if not self._timer.advance(dt_s):
             return
 
-        # Drop every whole period at once: a long pause must not release a burst of writes.
-        whole_periods = (self._elapsed_s + _TIME_EPSILON_S) // self._period_s
-        self._elapsed_s = max(0.0, self._elapsed_s - whole_periods * self._period_s)
         snapshot = self._telemetry.snapshot()
         if snapshot.is_environment_write_stopped:
             return

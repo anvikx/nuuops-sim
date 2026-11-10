@@ -4,7 +4,15 @@ version = "0.1.0"
 requires-python = ">=3.13,<3.14"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
-dependencies = ["ir-sim==2.12.0", "pysocialforce", "numpy", "scikit-image", "pydantic", "pyyaml"]
+dependencies = [
+    "ir-sim==2.12.0",
+    "pysocialforce",
+    "numpy",
+    "scikit-image",
+    "pydantic",
+    "pyyaml",
+    "paho-mqtt==2.1.0",
+]
 
 [project.scripts]
 nuuops-sim = "nuuops_sim.app.main:main"
@@ -78,13 +86,17 @@ ban-relative-imports = "all"
 "datetime.datetime.now".msg = "Use SimClock."
 "irsim".msg = "Only engine/ may import the engine package."
 "mujoco".msg = "Only engine/ may import the engine package."
+"paho".msg = "Only protocol/paho_mqtt_connection.py may import paho. Use the MqttConnection port."
 
 [tool.ruff.lint.per-file-ignores]
 "src/nuuops_sim/engine/**" = ["TID251"]
+"src/nuuops_sim/protocol/paho_mqtt_connection.py" = ["TID251"]
 "src/nuuops_sim/runtime/sim_clock.py" = ["TID251"]
 "src/nuuops_sim/runtime/real_time_pacer.py" = ["TID251"]
 "src/nuuops_sim/runtime/seed_source.py" = ["TID251"]
 "tests/**" = ["S101", "PLR2004", "ANN", "SLF001"]
+# A real broker runs on wall time, so its test waits on wall time.
+"tests/broker/**" = ["TID251"]
 "tools/**" = ["T20"]
 
 # ---------------------------------------------------------------- mypy
@@ -151,10 +163,20 @@ forbidden_modules = ["irsim", "mujoco"]
 # imports break the rule.
 allow_indirect_imports = true
 
+[[tool.importlinter.contracts]]
+name = "Only the paho MQTT connection imports paho"
+type = "forbidden"
+source_modules = ["nuuops_sim"]
+forbidden_modules = ["paho"]
+ignore_imports = ["nuuops_sim.protocol.paho_mqtt_connection -> paho"]
+# The app builds the adapter, so it reaches paho through it. Only direct imports break the rule.
+allow_indirect_imports = true
+
 # ---------------------------------------------------------------- tests
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--strict-markers --cov=nuuops_sim --cov-report=term-missing --cov-fail-under=85"
+markers = ["broker: needs the compose Mosquitto, see tests/broker"]
 
 [tool.coverage.run]
 branch = true

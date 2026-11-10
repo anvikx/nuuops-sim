@@ -13,18 +13,22 @@ from nuuops_sim.config import (
     RaiseEstopFault,
     ReorderNextLinesFault,
     ScheduledFault,
+    StallTelemetryFault,
+    StepBackClockFault,
 )
 from nuuops_sim.port.link_fault_target import LinkFaultTarget
+from nuuops_sim.port.mqtt_fault_target import MqttFaultTarget
 from nuuops_sim.port.navigation_fault_target import NavigationFaultTarget
 from nuuops_sim.port.sensor_fault_target import SensorFaultTarget
 from nuuops_sim.scenario.arcl_lines_in_order_evaluator import ArclLinesInOrderEvaluator
+from nuuops_sim.scenario.fault_targets import FaultTargets
 from nuuops_sim.scenario.scenario_runner import ScenarioRunner
 
 US = 1_000_000
 SESSION = "client-1"
 
 
-class RecordingPorts(LinkFaultTarget, SensorFaultTarget, NavigationFaultTarget):
+class RecordingPorts(LinkFaultTarget, SensorFaultTarget, NavigationFaultTarget, MqttFaultTarget):
     def __init__(self) -> None:
         self.calls: list[tuple[object, ...]] = []
 
@@ -55,6 +59,16 @@ class RecordingPorts(LinkFaultTarget, SensorFaultTarget, NavigationFaultTarget):
     def raise_estop(self, hold_s: float) -> None:
         self.calls.append(("raise_estop", hold_s))
 
+    def stall_telemetry(self, hold_s: float) -> None:
+        self.calls.append(("stall_telemetry", hold_s))
+
+    def step_back_clock(self, step_ms: int) -> None:
+        self.calls.append(("step_back_clock", step_ms))
+
+
+def _targets(ports: RecordingPorts) -> FaultTargets:
+    return FaultTargets(ports, ports, ports, ports)
+
 
 def _runner(
     faults: list[ScheduledFault],
@@ -65,7 +79,7 @@ def _runner(
     evaluator = ArclLinesInOrderEvaluator(
         "check-0", ArclLinesInOrderCheck(type="arcl_lines_in_order", lines=lines, within_s=within_s)
     )
-    return ScenarioRunner("demo", faults, ports, ports, ports, [evaluator]), evaluator
+    return ScenarioRunner("demo", faults, _targets(ports), [evaluator]), evaluator
 
 
 def _fault(at_s: float, body: FaultBody) -> ScheduledFault:
@@ -93,6 +107,8 @@ def _fault(at_s: float, body: FaultBody) -> ScheduledFault:
         (BlockGoalFault(type="block_goal", goal_name="Stage"), ("block_goal", "Stage")),
         (FailNextDriveFault(type="fail_next_drive"), ("fail_next_drive",)),
         (RaiseEstopFault(type="raise_estop", hold_s=5), ("raise_estop", 5)),
+        (StallTelemetryFault(type="stall_telemetry", hold_s=12), ("stall_telemetry", 12)),
+        (StepBackClockFault(type="step_back_clock", step_ms=500), ("step_back_clock", 500)),
     ],
 )
 def test_fault_routes_to_port_method(body: FaultBody, expected_call: tuple[object, ...]) -> None:
@@ -102,6 +118,21 @@ def test_fault_routes_to_port_method(body: FaultBody, expected_call: tuple[objec
     runner.apply_due_faults(1 * US)
 
     assert ports.calls == [expected_call]
+
+
+def test_mqtt_fault_without_mqtt_is_skipped_and_logged(caplog: pytest.LogCaptureFixture) -> None:
+    # A scenario with MQTT faults must still run without --mqtt-url, so ARCL checks stay usable.
+    ports = RecordingPorts()
+    evaluator = ArclLinesInOrderEvaluator(
+        "check-0", ArclLinesInOrderCheck(type="arcl_lines_in_order", lines=("A",), within_s=10)
+    )
+    stall = _fault(1, StallTelemetryFault(type="stall_telemetry", hold_s=12))
+    runner = ScenarioRunner("demo", [stall], FaultTargets(ports, ports, ports), [evaluator])
+
+    runner.apply_due_faults(1 * US)
+
+    assert ports.calls == []
+    assert "needs --mqtt-url" in caplog.text
 
 
 def test_faults_apply_once_in_time_order_and_only_when_due() -> None:
@@ -194,7 +225,7 @@ def test_prefix_of_expected_line_does_not_match() -> None:
 
 def test_run_with_no_checks_never_finishes_by_itself() -> None:
     # Nothing decides the run, so only a stop ends it (Ctrl+C, SIGTERM, POST /stop).
-    runner = ScenarioRunner("empty", [], *(RecordingPorts(),) * 3, [])
+    runner = ScenarioRunner("empty", [], _targets(RecordingPorts()), [])
 
     assert not runner.is_finished(0)
     assert not runner.is_finished(1000 * US)
