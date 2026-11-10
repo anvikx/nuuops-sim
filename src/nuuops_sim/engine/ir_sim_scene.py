@@ -10,6 +10,7 @@ from matplotlib.lines import Line2D
 class IRSimScene:
     irsim_environment: EnvBase
     robot: ObjectBase
+    trail_state_count: int
     # Both only in the window. Headless there is nothing to draw on.
     planned_path_line: Line2D | None = None
     window: Figure | None = None

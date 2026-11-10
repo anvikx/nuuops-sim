@@ -1,7 +1,9 @@
+import math
+
 import pytest
 from engine_helpers import CENTRE_LASER, make_body, make_world
 
-from nuuops_sim.engine import IRSimEngine
+from nuuops_sim.engine import IRSimEngine, IRSimSceneBuilder
 from nuuops_sim.model import Pose, Twist
 
 TICK_S = 0.1
@@ -9,7 +11,9 @@ TARGET_MM_S = 300.0
 ACCELERATION_MM_S2 = 250.0
 RAMP_TICKS = 12
 RUN_TICKS = 20
-TRAIL_BOUND = 5
+# Half a second at 0.1 s steps keeps 5 states.
+TRAIL_S = 0.5
+TRAIL_STATE_COUNT = 5
 
 
 def run_ticks(engine: IRSimEngine, tick_count: int) -> None:
@@ -60,11 +64,18 @@ def test_methods_fail_before_reset():
         IRSimEngine().true_pose()
 
 
-def test_trail_history_stays_bounded(engine, monkeypatch):
+def test_trail_keeps_only_the_configured_time():
     # IR-SIM appends one state per step and never drops any, so a long run would grow
     # without end.
-    monkeypatch.setattr("nuuops_sim.engine.ir_sim_engine.TRAIL_STATE_COUNT", TRAIL_BOUND)
+    engine = IRSimEngine(IRSimSceneBuilder(trail_s=TRAIL_S))
+    engine.reset(make_world(), make_body(CENTRE_LASER), Pose(0.0, 0.0, 0.0))
     engine.set_body_velocity(Twist(linear_mm_s=TARGET_MM_S, angular_deg_s=0.0))
     run_ticks(engine, RUN_TICKS)
 
-    assert len(engine._require_scene().robot.trajectory) == TRAIL_BOUND
+    assert len(engine._require_scene().robot.trajectory) == TRAIL_STATE_COUNT
+
+
+@pytest.mark.parametrize("trail_s", [0.0, -1.0, math.inf, math.nan])
+def test_trail_time_must_be_positive_and_finite(trail_s):
+    with pytest.raises(ValueError, match="trail_s"):
+        IRSimSceneBuilder(trail_s=trail_s)

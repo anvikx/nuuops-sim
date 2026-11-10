@@ -167,7 +167,8 @@ class SimApplication:
     ) -> SimGraph:
         clock = SimClock()
         seeds = SeedSource(spec.seed)
-        robot = RobotBuilder(seeds, clock, self._options.render_mode).build(
+        options = self._options
+        robot = RobotBuilder(seeds, clock, options.render_mode, options.trail_s).build(
             world, profile, spec.to_pose()
         )
         people = self._build_people(spec, world, seeds)

@@ -38,15 +38,18 @@ ASSUMED_LASER_DROPOUT_RATIO = 0.0
 class RobotBuilder:
     """Builds the robot objects of one run: engine, body, sensors, navigation, docking."""
 
-    def __init__(self, seeds: SeedSource, clock: SimClock, render_mode: RenderMode) -> None:
+    def __init__(
+        self, seeds: SeedSource, clock: SimClock, render_mode: RenderMode, trail_s: float
+    ) -> None:
         self._seeds = seeds
         self._clock = clock
         self._render_mode = render_mode
+        self._trail_s = trail_s
 
     def build(self, world: WorldModel, profile: RobotProfile, start_pose: Pose) -> RobotParts:
         body_spec = profile.to_body_spec()
         keyboard = KeyboardDriveInput() if self._render_mode is RenderMode.WINDOW else None
-        engine = IRSimEngine(IRSimSceneBuilder(self._render_mode, keyboard))
+        engine = IRSimEngine(IRSimSceneBuilder(self._render_mode, keyboard, self._trail_s))
         engine.reset(world, body_spec, start_pose)
         body = RobotBody(engine, body_spec, profile.watchdog_timeout_s.require("watchdog"))
         sensors = self._build_sensors(world, body_spec, engine)

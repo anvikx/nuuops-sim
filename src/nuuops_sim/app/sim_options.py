@@ -3,7 +3,7 @@ from pathlib import Path
 
 from nuuops_sim.api.control_api import DEFAULT_CONTROL_HOST
 from nuuops_sim.app.run_mode import RunMode
-from nuuops_sim.engine import RenderMode
+from nuuops_sim.engine import DEFAULT_TRAIL_S, RenderMode
 from nuuops_sim.protocol.mqtt_settings import MqttSettings
 
 
@@ -26,3 +26,4 @@ class SimOptions:
     control_port: int | None = None
     is_paused_at_start: bool = False
     render_mode: RenderMode = RenderMode.HEADLESS
+    trail_s: float = DEFAULT_TRAIL_S

@@ -82,6 +82,32 @@ def test_view_flag_opens_the_window_only_when_given(
     assert seen_options[0].render_mode is expected_mode
 
 
+@pytest.mark.parametrize(
+    ("extra_arguments", "expected_trail_s"),
+    [([], 300.0), (["--trail-minutes", "2"], 120.0), (["--trail-minutes", "0.5"], 30.0)],
+)
+def test_trail_minutes_sets_the_trail_time(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    extra_arguments: list[str],
+    expected_trail_s: float,
+) -> None:
+    seen_options: list[SimOptions] = []
+    monkeypatch.setattr(main_module, "SimApplication", _recorder_of(seen_options))
+
+    main(["--scenario", str(tmp_path / "any.yaml"), *extra_arguments])
+
+    assert seen_options[0].trail_s == expected_trail_s
+
+
+@pytest.mark.parametrize("minutes", ["0", "-1", "inf", "nan", "five"])
+def test_bad_trail_minutes_exits_with_bad_input_code(tmp_path: Path, minutes: str) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        main(["--scenario", str(tmp_path / "any.yaml"), "--trail-minutes", minutes])
+
+    assert stopped.value.code == EXIT_CODE_BAD_INPUT
+
+
 def test_scenario_defaults_to_the_idle_scenario_under_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -7,7 +7,6 @@ from numpy.typing import NDArray
 from nuuops_sim.engine.ir_sim_scene import IRSimScene
 from nuuops_sim.engine.ir_sim_scene_builder import (
     STEP_TIME_S,
-    TRAIL_STATE_COUNT,
     IRSimSceneBuilder,
 )
 from nuuops_sim.engine.ir_sim_units import MM_PER_M, deg_to_rad, m_to_mm, mm_to_m, rad_to_deg
@@ -77,7 +76,7 @@ class IRSimEngine(SimEnginePort):
             action_id=scene.robot.id,
         )
         # IR-SIM keeps every past state for the trail and never drops one.
-        del scene.robot.trajectory[:-TRAIL_STATE_COUNT]
+        del scene.robot.trajectory[: -scene.trail_state_count]
         # No-op when headless. The pause blocks the event loop, so it stays short.
         scene.irsim_environment.render(RENDER_PAUSE_S)
 

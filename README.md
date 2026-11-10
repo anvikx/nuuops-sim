@@ -80,12 +80,12 @@ NuuOps can then read the goals and routes from the map and send goto, patrol, st
 * forbidden areas (red)
 * goals (blue stars) and docks (green squares), with their names
 * the robot, its laser rays, and the people
-* the robot trail (gray), the last 5 minutes of travel
+* the robot trail (gray), the last 5 minutes of travel (set with `--trail-minutes`)
 * the planned path of the running goto, point goto or patrol leg (orange dashes)
 
 Closing the window ends the run, the same as `SIGTERM`: the servers stop, the run log closes, and the sim prints the check summary.
 
-The window needs a display, so it does not work in Docker. It adds about 25 ms to each tick.
+The window needs a display, so it does not work in Docker. On the robomo map one redraw takes about 94 ms with the Agg renderer, close to the 100 ms tick, so a slow machine can fall behind real time. The trail length has no measurable effect on this time.
 
 When no goto, point goto or patrol runs, you can drive the robot from the keyboard. Click the window first so it gets the key presses.
 
@@ -124,6 +124,7 @@ uv run nuuops-sim [options]
 | `--control-host HOST` | `127.0.0.1` | Control API listen address. |
 | `--start-paused` | off | Starts with the tick loop paused. |
 | `--view` | off | Opens the IR-SIM window. |
+| `--trail-minutes MINUTES` | `5` | How much robot travel the window trail shows. |
 | `--root PATH` | current directory | Folder that holds `profiles/`, `maps/`, `scenarios/` and `runs/`. |
 
 | Environment variable | Default | Description |

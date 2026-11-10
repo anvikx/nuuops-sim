@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import logging
+import math
 import os
 import sys
 from collections.abc import Sequence
@@ -11,7 +12,7 @@ from nuuops_sim.app.run_mode import RunMode
 from nuuops_sim.app.sim_application import SimApplication
 from nuuops_sim.app.sim_options import SimOptions
 from nuuops_sim.config.config_load_error import ConfigLoadError
-from nuuops_sim.engine import RenderMode
+from nuuops_sim.engine import DEFAULT_TRAIL_S, RenderMode
 from nuuops_sim.protocol.arcl_server import DEFAULT_ARCL_PORT
 from nuuops_sim.protocol.mqtt_settings import MqttSettings
 from nuuops_sim.scenario.scenario_result import ScenarioResult
@@ -32,6 +33,15 @@ EXIT_CODE_BAD_INPUT = 2
 LOG_FORMAT = "%(levelname)s %(name)s: %(message)s"
 # Relative to --root. No checks, so the robot waits for NuuOps until the sim is stopped.
 DEFAULT_SCENARIO_PATH = Path("scenarios") / "idle.yaml"
+SECONDS_PER_MINUTE = 60
+
+
+def _trail_minutes(text: str) -> float:
+    minutes = float(text)
+    if not 0 < minutes < math.inf:
+        msg = f"must be a positive number of minutes, got {text}"
+        raise argparse.ArgumentTypeError(msg)
+    return minutes
 
 
 def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -73,6 +83,12 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         const=RenderMode.WINDOW,
         default=RenderMode.HEADLESS,
         help="show the IR-SIM window, W S A D drive when idle (needs a display)",
+    )
+    parser.add_argument(
+        "--trail-minutes",
+        type=_trail_minutes,
+        default=DEFAULT_TRAIL_S / SECONDS_PER_MINUTE,
+        help="how much robot travel the window trail shows (default: %(default)g)",
     )
     parser.add_argument(
         "--root", type=Path, default=Path.cwd(), help="folder with profiles/, maps/ and runs/"
@@ -136,6 +152,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         control_port=args.control_port,
         is_paused_at_start=args.start_paused,
         render_mode=args.render_mode,
+        trail_s=args.trail_minutes * SECONDS_PER_MINUTE,
     )
     try:
         result = asyncio.run(SimApplication(options).run())

@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 from irsim.env import EnvBase
 from irsim.world import ObjectBase, ObstacleMap
@@ -27,8 +29,7 @@ IRSIM_KEYBOARD_HANDLER_IDS = (
     "_mpl_close_cid",
 )
 STATIC_KINEMATICS = {"name": "static"}
-# 5 minutes at 10 steps per second. The engine also drops older states, see IRSimEngine.step.
-TRAIL_STATE_COUNT = 3000
+DEFAULT_TRAIL_S = 300.0
 # IR-SIM reads the trail width in metres, its 1 m default hides the map under the trail.
 TRAIL_WIDTH_M = 0.06
 TRAIL_COLOR = "tab:gray"
@@ -65,9 +66,16 @@ class IRSimSceneBuilder:
         self,
         render_mode: RenderMode = RenderMode.HEADLESS,
         keyboard: KeyboardDriveInput | None = None,
+        trail_s: float = DEFAULT_TRAIL_S,
     ) -> None:
+        if not 0 < trail_s < math.inf:
+            msg = f"trail_s must be positive and finite, got {trail_s}"
+            raise ValueError(msg)
         self._render_mode = render_mode
         self._keyboard = keyboard
+        # IR-SIM keeps one trail state per step. The engine also drops older states, see
+        # IRSimEngine.step.
+        self._trail_state_count = max(1, round(trail_s / STEP_TIME_S))
 
     def build(self, world: WorldModel, body: RobotBodySpec, start: Pose) -> IRSimScene:
         is_headless = self._render_mode is RenderMode.HEADLESS
@@ -82,10 +90,11 @@ class IRSimSceneBuilder:
         robot = self._robot(irsim_environment, body, start)
         irsim_environment.add_object(robot)
         if is_headless:
-            return IRSimScene(irsim_environment=irsim_environment, robot=robot)
+            return IRSimScene(irsim_environment, robot, self._trail_state_count)
         return IRSimScene(
             irsim_environment=irsim_environment,
             robot=robot,
+            trail_state_count=self._trail_state_count,
             planned_path_line=self._prepare_window(irsim_environment, world),
             window=pyplot.gcf(),
         )
@@ -181,7 +190,7 @@ class IRSimSceneBuilder:
             sensors=[_lidar_options(laser) for laser in body.lasers],
             plot={
                 "show_trajectory": True,
-                "keep_traj_length": TRAIL_STATE_COUNT,
+                "keep_traj_length": self._trail_state_count,
                 "traj_width": TRAIL_WIDTH_M,
                 "traj_color": TRAIL_COLOR,
             },
