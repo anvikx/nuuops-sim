@@ -16,7 +16,7 @@ from nuuops_sim.config import (
     StallTelemetryFault,
     StepBackClockFault,
 )
-from nuuops_sim.port.link_fault_target import LinkFaultTarget
+from nuuops_sim.port.arcl_fault_target import ArclFaultTarget
 from nuuops_sim.port.mqtt_fault_target import MqttFaultTarget
 from nuuops_sim.port.navigation_fault_target import NavigationFaultTarget
 from nuuops_sim.port.sensor_fault_target import SensorFaultTarget
@@ -28,7 +28,7 @@ US = 1_000_000
 SESSION = "client-1"
 
 
-class RecordingPorts(LinkFaultTarget, SensorFaultTarget, NavigationFaultTarget, MqttFaultTarget):
+class RecordingPorts(ArclFaultTarget, SensorFaultTarget, NavigationFaultTarget, MqttFaultTarget):
     def __init__(self) -> None:
         self.calls: list[tuple[object, ...]] = []
 
@@ -199,13 +199,13 @@ def test_out_of_order_lines_fail() -> None:
     assert "'B'" in outcome.reason
 
 
-def test_reordered_wire_from_link_fault_fails() -> None:
+def test_reordered_wire_from_arcl_fault_fails() -> None:
     ports = RecordingPorts()
     reorder = _fault(1, ReorderNextLinesFault(type="reorder_next_lines", count=2))
     runner, evaluator = _runner([reorder], ports)
 
     runner.apply_due_faults(1 * US)
-    # The link layer now sends the pair reversed; the evaluator sees only the wire.
+    # The ARCL server now sends the pair reversed; the evaluator sees only the wire.
     evaluator.on_line_sent(2 * US, SESSION, "B")
     evaluator.on_line_sent(2 * US, SESSION, "A")
 

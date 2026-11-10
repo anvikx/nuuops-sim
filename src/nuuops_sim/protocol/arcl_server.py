@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import Callable
 
-from nuuops_sim.port.link_fault_target import LinkFaultTarget
+from nuuops_sim.port.arcl_fault_target import ArclFaultTarget
 from nuuops_sim.protocol.arcl_command_sink import ArclCommandSink
 from nuuops_sim.protocol.arcl_line_listener import ArclLineListener
 from nuuops_sim.protocol.arcl_outbox import ArclOutbox
@@ -14,11 +14,11 @@ _SESSION_ID_PREFIX = "arcl-"
 SessionEndCallback = Callable[[str, ArclSessionEnd], None]
 
 
-class ArclServer(LinkFaultTarget):
+class ArclServer(ArclFaultTarget):
     """TCP listener. One ArclSession task per client, all on the caller's event loop.
 
     Event pushes and command replies wait in an outbox until flush, so they leave in virtual
-    time and link faults can act on them. The login prompt and command list are written at
+    time and connection faults can act on them. The login prompt and command list are written at
     once: they happen outside the tick loop and must work before the first tick.
     """
 

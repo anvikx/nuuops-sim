@@ -2,12 +2,12 @@ from nuuops_sim.protocol.outbound_line import OutboundLine
 
 _US_PER_MS = 1_000
 _US_PER_SECOND = 1_000_000
-# A reorder fault must not hold a line forever on a quiet link. Every wait has a bound.
+# A reorder fault must not hold a line forever on a quiet connection. Every wait has a bound.
 REORDER_HOLD_LIMIT_US = 1_000_000
 
 
 class ArclOutbox:
-    """Lines wait here until their virtual send time, then the link faults act on them.
+    """Lines wait here until their virtual send time, then the connection faults act on them.
 
     Virtual time is the time of the last release_due call. Lines queued during a tick get
     that stamp, so a delay window is accurate to one tick.

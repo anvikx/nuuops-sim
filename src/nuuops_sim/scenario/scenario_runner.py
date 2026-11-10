@@ -42,7 +42,7 @@ class ScenarioRunner:
         self._scenario_name = scenario_name
         # sorted() is stable: faults with the same at_s keep their file order.
         self._pending_faults = sorted(faults, key=lambda fault: fault.at_s)
-        self._link = targets.link
+        self._arcl = targets.arcl
         self._sensor = targets.sensor
         self._navigation = targets.navigation
         self._mqtt = targets.mqtt
@@ -105,7 +105,7 @@ class ScenarioRunner:
                 | DropNextLinesFault()
                 | ReorderNextLinesFault()
             ):
-                self._apply_link(body)
+                self._apply_arcl(body)
             case ForceLocalizationScoreFault() | BlindLaserFault():
                 self._apply_sensor(body)
             case BlockGoalFault() | FailNextDriveFault() | RaiseEstopFault():
@@ -115,19 +115,19 @@ class ScenarioRunner:
             case _:
                 assert_never(body)
 
-    def _apply_link(
+    def _apply_arcl(
         self,
         body: DropConnectionFault | DelayOutputFault | DropNextLinesFault | ReorderNextLinesFault,
     ) -> None:
         match body:
             case DropConnectionFault():
-                self._link.drop_connection()
+                self._arcl.drop_connection()
             case DelayOutputFault(delay_ms=delay_ms, duration_s=duration_s):
-                self._link.delay_output(delay_ms, duration_s)
+                self._arcl.delay_output(delay_ms, duration_s)
             case DropNextLinesFault(count=count):
-                self._link.drop_next_lines(count)
+                self._arcl.drop_next_lines(count)
             case ReorderNextLinesFault(count=count):
-                self._link.reorder_next_lines(count)
+                self._arcl.reorder_next_lines(count)
             case _:
                 assert_never(body)
 

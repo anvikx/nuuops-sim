@@ -13,8 +13,8 @@ class ScriptedWireTap(NavigationEventListener):
     ArclServer.broadcast skips sessions that are not logged in and flush calls the line
     listeners only for a line that reached a socket. A scripted run has no client, so
     without this tap no evaluator would see "Going to ...".
-    Lines skip the outbox, so link faults do not affect them.
-    ponytail: replace with a virtual session inside ArclServer, then link faults apply too.
+    Lines skip the outbox, so ARCL connection faults do not affect them.
+    ponytail: replace with a virtual session inside ArclServer, then these faults apply too.
     """
 
     def __init__(self, formatter: ArclLineFormatter, listeners: Sequence[ArclLineListener]) -> None:

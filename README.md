@@ -35,7 +35,7 @@ The simulator loads a real MobilePlanner map, plans and follows paths, simulates
 * People that walk between points with a social force model (pysocialforce).
 * Docking, battery and environment sensor models.
 * Scripted scenarios with commands, scheduled faults and checks on the ARCL output, for self tests without NuuOps.
-* Fault injection: E-stop, blocked goal, failed drive, blind laser, forced localization score, and ARCL link faults (delay, drop, reorder, disconnect).
+* Fault injection: E-stop, blocked goal, failed drive, blind laser, forced localization score, and ARCL connection faults (delay, drop, reorder, disconnect).
 * An optional HTTP control API to pause, step, stop, inject faults and read the run log.
 * An optional writer for NGSI-LD sensor entities in Orion-LD.
 * Optional MQTT telemetry over TLS: pose, status and localization score, on the topics NuuOps reads.

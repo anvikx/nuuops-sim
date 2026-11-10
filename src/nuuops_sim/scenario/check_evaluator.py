@@ -5,7 +5,7 @@ from nuuops_sim.scenario.check_outcome import CheckOutcome
 
 
 class CheckEvaluator(ArclLineListener):
-    """One scenario check. It reads the wire as a listener, so it sees link faults."""
+    """One scenario check. It reads the wire as a listener, so it sees ARCL connection faults."""
 
     @abstractmethod
     def evaluate(self, now_us: int) -> CheckOutcome | None:

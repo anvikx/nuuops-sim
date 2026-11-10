@@ -1,8 +1,8 @@
 from abc import ABC, abstractmethod
 
 
-class LinkFaultTarget(ABC):
-    """Faults on a protocol link. Only the scenario layer calls it."""
+class ArclFaultTarget(ABC):
+    """Faults on the ARCL connection. Only the scenario layer calls it."""
 
     @abstractmethod
     def drop_connection(self) -> None:
