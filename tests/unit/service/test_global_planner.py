@@ -59,6 +59,13 @@ def test_outside_grid_is_blocked():
     assert grid.is_blocked(0.0, 90000.0)
 
 
+def test_map_without_walls_covers_its_header_box():
+    grid = OccupancyGrid(synthetic_world(np.empty((0, 4))), 0.0)
+
+    assert not grid.is_blocked(5000.0, 5000.0)
+    assert grid.is_blocked(-50000.0, 0.0)
+
+
 def test_cell_and_world_round_trip(grid):
     row_index, column_index = grid.to_cell(5000.0, 3000.0)
     x_mm, y_mm = grid.to_world(row_index, column_index)

@@ -53,7 +53,9 @@ class GridFrame:
 
 def _all_corners_mm(world: WorldModel) -> NDArray[np.float64]:
     # A forbidden area can extend past the header min/max box, so bounds come from the data.
+    # The header box is also included: a map without walls or points has no other data.
     parts = [
+        np.array([world.min_corner_mm, world.max_corner_mm], dtype=np.float64),
         world.line_segments_mm[:, 0:2],
         world.line_segments_mm[:, 2:4],
         world.points_mm,
