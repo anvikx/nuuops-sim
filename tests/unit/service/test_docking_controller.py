@@ -1,3 +1,4 @@
+import math
 from dataclasses import replace
 
 import pytest
@@ -23,8 +24,10 @@ from nuuops_sim.model import (
     Pose,
     RobotBodySpec,
     Twist,
+    wrap_deg,
 )
 from nuuops_sim.service import BatteryModel, DockingController
+from nuuops_sim.service.docking_controller import UNDOCK_SPEED_MM_S
 
 LASER = make_laser()
 SPEC = RobotBodySpec(
@@ -60,6 +63,8 @@ class Setup:
         self.states: list[DockingStateChanged] = []
         self.events: list[object] = []
         self.docking.add_listener(self)
+        # Also hear navigation, so events keep the order the ARCL relay sees.
+        self.rig.controller.add_listener(self)
 
     def on_navigation_event(self, event) -> None:
         self.events.append(event)
@@ -136,6 +141,7 @@ def test_undock_ends_with_stopping_and_stopped() -> None:
 
     setup.docking.undock()
     setup.run_until_state(DockingState.UNDOCKED)
+    setup.rig.run_until(Stopped, LIMIT_S)
 
     # ARCL manual 5.97 example: the charger winds down through Float while Undocking.
     assert state_words(setup) == [
@@ -144,8 +150,52 @@ def test_undock_ends_with_stopping_and_stopped() -> None:
         (DockingState.UNDOCKING, ChargeState.NOT_CHARGING),
         (DockingState.UNDOCKED, ChargeState.NOT_CHARGING),
     ]
-    assert [type(event) for event in setup.events[-2:]] == [Stopping, Stopped]
+    assert [type(event) for event in setup.events[-3:]] == [
+        DockingStateChanged,
+        Stopping,
+        Stopped,
+    ]
     assert setup.battery.is_docked is False
+
+
+def test_undock_drives_straight_off_the_dock() -> None:
+    # The charge contacts are at the back, so the robot backs onto the dock and leaves it
+    # forward, on its docked heading.
+    setup = Setup()
+    setup.docking.dock()
+    setup.run_until_state(DockingState.DOCKED)
+    docked = setup.rig.engine.true_pose()
+    setup.rig.listener.events.clear()
+
+    setup.docking.undock()
+    setup.rig.run_until(Stopped, LIMIT_S)
+
+    pose = setup.rig.engine.true_pose()
+    heading_rad = math.radians(docked.heading_deg)
+    dx_mm = pose.x_mm - docked.x_mm
+    dy_mm = pose.y_mm - docked.y_mm
+    forward_mm = dx_mm * math.cos(heading_rad) + dy_mm * math.sin(heading_rad)
+    sideways_mm = -dx_mm * math.sin(heading_rad) + dy_mm * math.cos(heading_rad)
+    assert forward_mm > UNDOCK_SPEED_MM_S * UNDOCKING_S / 2
+    assert abs(sideways_mm) < 10.0
+    assert abs(wrap_deg(pose.heading_deg - docked.heading_deg)) < 1.0
+
+
+def test_stop_during_undock_ends_it_where_the_robot_stands() -> None:
+    setup = Setup()
+    setup.docking.dock()
+    setup.run_until_state(DockingState.DOCKED)
+    setup.docking.undock()
+    setup.rig.tick()
+    setup.rig.listener.events.clear()
+
+    setup.rig.controller.stop()
+    setup.rig.run_until(Stopped, LIMIT_S)
+    stopped = setup.rig.engine.true_pose()
+    setup.rig.run_for(HOLD_S)
+
+    assert setup.docking.docking_state is DockingState.UNDOCKED
+    assert setup.rig.engine.true_pose().distance_to(stopped) < 1.0
 
 
 def test_undock_from_float_skips_overcharge() -> None:
@@ -214,7 +264,7 @@ def test_dock_without_a_map_dock_is_an_error() -> None:
 
 
 def test_docked_charge_moves_from_overcharge_to_float_when_battery_is_full() -> None:
-    # A real robot floats once full (vault arcl_commands.md:595). Overcharge forever
+    # A real robot floats once full (vault arcl_commands.md:604). Overcharge forever
     # would tell NuuOps the robot still charges after it is full.
     setup = Setup(battery=BatteryModel(20.0, initial_percent=99.99, charge_percent_per_s=1.0))
     setup.docking.dock()

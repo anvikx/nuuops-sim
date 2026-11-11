@@ -10,8 +10,6 @@ from nuuops_sim.event import (
     NavigationEvent,
     NavigationEventListener,
     PatrolStarted,
-    Stopped,
-    Stopping,
 )
 from nuuops_sim.model import (
     ChargeState,
@@ -20,6 +18,7 @@ from nuuops_sim.model import (
     ForcedDockingState,
     Pose,
     RobotActivity,
+    Twist,
 )
 from nuuops_sim.service.battery_model import BatteryModel
 from nuuops_sim.service.navigation_controller import NavigationController
@@ -28,6 +27,10 @@ from nuuops_sim.service.navigation_controller import NavigationController
 ASSUMED_DOCKING_DURATION_S = 5.0
 # The map holds no undock time either. The project owner set this value.
 UNDOCKING_DURATION_S = 3.0
+# Assumed: no source gives the undock speed. 3 s at 300 mm/s ends about 900 mm out, near the
+# robomo.map goal "Infront Of Dock" (945 mm from the dock).
+UNDOCK_SPEED_MM_S = 300.0
+_UNDOCK_TWIST = Twist(linear_mm_s=UNDOCK_SPEED_MM_S, angular_deg_s=0.0)
 TIME_TOLERANCE_S = 1e-9
 
 # Charge words follow the ARCL manual 5.13 dock example: Docking starts at Not, Docked is
@@ -49,6 +52,9 @@ _DOCK_CHARGE_STEPS = (ChargeState.BULK, ChargeState.OVERCHARGE)
 
 class DockingController(NavigationEventListener):
     """Dock and undock: a normal drive to the map dock, then the ARCL DockingState sequence.
+
+    The charge contacts are at the back of the robot, so undock drives straight forward off
+    the dock on the docked heading, for the undock time.
 
     It listens to navigation events and drives through NavigationController.go_to_point, so
     NavigationController does not know about docking. The robot counts as docked, and the
@@ -125,6 +131,7 @@ class DockingController(NavigationEventListener):
         first_step = _UNDOCK_CHARGE_STEPS.index(docked_charge_state)
         for charge_state in _UNDOCK_CHARGE_STEPS[first_step:]:
             self._emit_docking_line(charge_state)
+        self._navigation.drive_velocity(_UNDOCK_TWIST)
 
     def step(self, dt_s: float) -> None:
         """Count the dock approach or the undock time. Runs after the sensor step."""
@@ -135,6 +142,7 @@ class DockingController(NavigationEventListener):
 
         self._remaining_s -= dt_s
         if self._remaining_s > TIME_TOLERANCE_S:
+            self._keep_undocking()
             return
 
         self._remaining_s = None
@@ -146,9 +154,8 @@ class DockingController(NavigationEventListener):
             return
 
         self._set_state(DockingState.UNDOCKED)
-        # The real robot ends an undock with Stopping and Stopped (vault arcl_commands.md:198-201).
-        self._emit(Stopping(self._stamp_us_source()))
-        self._emit(Stopped(self._stamp_us_source()))
+        # The real robot ends an undock with Stopping and Stopped (vault arcl_commands.md:205-210).
+        self._navigation.stop()
 
     def on_navigation_event(self, event: NavigationEvent) -> None:
         match event:
@@ -168,7 +175,7 @@ class DockingController(NavigationEventListener):
                 return
 
     def _float_when_full(self) -> None:
-        """A full battery ends Overcharge: the real robot holds Float while docked (vault :595)."""
+        """A full battery ends Overcharge: the real robot holds Float while docked (vault :604)."""
         if self._docking_state is not DockingState.DOCKED:
             return
         if self._is_floating or not self._battery.is_full:
@@ -177,9 +184,21 @@ class DockingController(NavigationEventListener):
         self._is_floating = True
         self._emit_state()
 
+    def _keep_undocking(self) -> None:
+        # Send the drive again on each tick, so the drive command timeout does not end it.
+        if self._docking_state is DockingState.UNDOCKING:
+            self._navigation.drive_velocity(_UNDOCK_TWIST)
+
     def _leave_dock_when_driven(self) -> None:
+        activity = self._navigation.activity
+        if self._docking_state is DockingState.UNDOCKING:
+            # The undock is a drive. Any other activity is a stop, an E-stop or a new command.
+            if activity is not RobotActivity.DRIVING:
+                self._leave_dock()
+            return
+
         # Keyboard driving sends no navigation event, so read the activity.
-        if self._navigation.activity is RobotActivity.DRIVING:
+        if activity is RobotActivity.DRIVING:
             self._leave_dock()
 
     def _leave_dock(self) -> None:
