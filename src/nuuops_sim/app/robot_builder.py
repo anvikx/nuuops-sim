@@ -14,6 +14,7 @@ from nuuops_sim.service import (
     BatteryModel,
     DockingController,
     EnvironmentModel,
+    FootprintSweep,
     GlobalPlanner,
     LaserHitMapper,
     LaserNoiseModel,
@@ -28,6 +29,7 @@ from nuuops_sim.service import (
     RobotBody,
     RobotSensors,
     RobotTelemetrySource,
+    SpeedRamp,
     StaticMapRayCaster,
     StoppingDistanceModel,
     rules_from_profile,
@@ -145,7 +147,8 @@ class RobotBuilder:
             GlobalPlanner(
                 OccupancyGrid(
                     world,
-                    body_spec.circumscribed_radius_mm,
+                    _plan_radius_mm(profile),
+                    cell_size_mm=profile.plan_resolution_mm.require("plan_resolution"),
                     preferred_clearance_mm=_preferred_clearance_mm(profile, body_spec),
                 )
             ),
@@ -153,7 +156,13 @@ class RobotBuilder:
         )
         return NavigationController(
             planner,
-            PathFollower(body_spec, sensors, laser_names, self._stopping_model(profile, body_spec)),
+            PathFollower(
+                body_spec,
+                sensors,
+                laser_names,
+                self._stopping_model(profile, body_spec),
+                FootprintSweep(body_spec, _side_clearance(profile)),
+            ),
             body,
             sensors,
             rules_from_profile(profile),
@@ -171,6 +180,23 @@ class RobotBuilder:
             profile.fast_speed_mm_s.require("fast_speed"),
             body_spec.linear_deceleration_mm_s2,
         )
+
+
+def _side_clearance(profile: RobotProfile) -> SpeedRamp:
+    return SpeedRamp(
+        profile.side_clearance_at_slow_speed_mm.require("side_clearance_at_slow_speed"),
+        profile.side_clearance_at_fast_speed_mm.require("side_clearance_at_fast_speed"),
+        profile.slow_speed_mm_s.require("slow_speed"),
+        profile.fast_speed_mm_s.require("fast_speed"),
+    )
+
+
+def _plan_radius_mm(profile: RobotProfile) -> float:
+    # Map UseRadiusForPlan text: the planner takes the robot as a circle of half the width, or of
+    # the turn radius when the flag is true. Half the width lets it plan through tight spots.
+    if profile.use_radius_for_plan.require("use_radius_for_plan"):
+        return profile.turn_radius_mm.require("turn_radius")
+    return profile.footprint_width_mm.require("footprint_width") / 2
 
 
 def _preferred_clearance_mm(profile: RobotProfile, body_spec: RobotBodySpec) -> float:

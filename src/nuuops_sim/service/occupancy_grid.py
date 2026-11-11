@@ -23,10 +23,9 @@ class OccupancyGrid:
 
     Forbidden areas live here only. Lasers do not see them.
 
-    inflation_radius_mm: navigation should pass the circumscribed radius of the footprint.
-    The robot turns on the spot and a waypoint carries no heading, so any heading must fit.
-    Half the width would let the long axis clip a wall. (Open question for the navigation
-    owner: the LD-90 corridors may be too tight for the circumscribed radius.)
+    inflation_radius_mm: the ARAM global planner radius, half the width, or the turn radius
+    when the map UseRadiusForPlan is true. Half the width lets the long axis clip a wall at
+    some headings. FootprintSweep checks the true rectangle against the lasers while driving.
 
     preferred_clearance_mm: free cells closer than this to an obstacle cost more, so a path
     keeps away from obstacles where there is room. A path on the edge of the inflation band

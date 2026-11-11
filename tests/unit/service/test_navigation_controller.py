@@ -41,7 +41,6 @@ SPEC = RobotBodySpec(
 TRAVEL_LIMIT_S = 60.0
 # Start to Far on a clear corridor takes 20 s. A wait for SecsToFail adds 15 s more.
 CLEAR_DRIVE_TO_FAR_S = 20.0
-DETOUR_ALLOWANCE_S = 8.0
 # 9 m at 500 mm/s is 18 s plus ramps and the final turn: 40 s leaves room, a stall does not fit.
 LONG_DRIVE_LIMIT_S = 40.0
 
@@ -273,7 +272,9 @@ def test_box_on_the_path_is_passed_without_waiting_for_seconds_to_fail() -> None
         passing_ys.append(abs(rig.engine.true_pose().y_mm))
 
     assert types(rig) == [GoingTo, Arrived]
-    assert rig.elapsed_s < CLEAR_DRIVE_TO_FAR_S + DETOUR_ALLOWANCE_S
+    # The 250 mm plan radius on 100 mm cells passes the box corner closer than the half width,
+    # so the detour can take one more reroute. A wait for SecsToFail would still take longer.
+    assert rig.elapsed_s < CLEAR_DRIVE_TO_FAR_S + RULES.seconds_to_fail_s
     # Half the box plus half the robot width: the robot went around, not through.
     assert max(passing_ys) > 200.0 + SPEC.footprint_width_mm / 2
 

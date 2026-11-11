@@ -3,6 +3,7 @@ from nuuops_sim.service.cart_motion import CartMotion
 from nuuops_sim.service.corridor_obstacle_finder import CorridorObstacleFinder
 from nuuops_sim.service.docking_controller import DockingController
 from nuuops_sim.service.environment_model import EnvironmentModel
+from nuuops_sim.service.footprint_sweep import FootprintSweep
 from nuuops_sim.service.global_planner import GlobalPlanner
 from nuuops_sim.service.laser_hit_mapper import LaserHitMapper
 from nuuops_sim.service.laser_noise_model import LaserNoiseModel
@@ -23,6 +24,7 @@ from nuuops_sim.service.planned_path import PlannedPath
 from nuuops_sim.service.robot_body import RobotBody
 from nuuops_sim.service.robot_sensors import RobotSensors
 from nuuops_sim.service.robot_telemetry_source import RobotTelemetrySource
+from nuuops_sim.service.speed_ramp import SpeedRamp
 from nuuops_sim.service.static_map_ray_caster import StaticMapRayCaster
 from nuuops_sim.service.stopping_distance_model import StoppingDistanceModel
 from nuuops_sim.service.wander_goal_picker import WanderGoalPicker
@@ -34,6 +36,7 @@ __all__ = [
     "CorridorObstacleFinder",
     "DockingController",
     "EnvironmentModel",
+    "FootprintSweep",
     "GlobalPlanner",
     "LaserHitMapper",
     "LaserNoiseModel",
@@ -54,6 +57,7 @@ __all__ = [
     "RobotBody",
     "RobotSensors",
     "RobotTelemetrySource",
+    "SpeedRamp",
     "StaticMapRayCaster",
     "StoppingDistanceModel",
     "WanderGoalPicker",

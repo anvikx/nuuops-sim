@@ -1,0 +1,14 @@
+# The point is 427 mm from a row of map points. The real planner uses a circle of half the
+# robot width (UseRadiusForPlan false), so it plans there. The half diagonal (428) does not.
+name: goto-tight-spot
+seed: 1
+map_name: robomo
+robot_profile_name: ld90-nuusku
+start_pose: {x_mm: 6636, y_mm: 353, heading_deg: 0}  # goal "Stage"
+faults: []
+commands:
+  - {at_s: 0, line: "gotopoint 11534 781 0"}
+checks:
+  - type: arcl_lines_in_order
+    lines: ["Going to point 11534 781", "Arrived at point 11534 781 0"]
+    within_s: 60

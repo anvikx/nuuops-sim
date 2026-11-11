@@ -242,6 +242,12 @@ def test_reroute_around_box_drives_beside_the_box(root_dir: Path) -> None:
     assert not through_box
 
 
+def test_goto_reaches_a_spot_only_the_half_width_fits(root_dir: Path) -> None:
+    result = _run(_options(root_dir, "goto-tight-spot"))
+
+    assert result.exit_code() == 0
+
+
 def test_goto_keeps_the_body_out_of_forbidden_areas(root_dir: Path) -> None:
     # Before the fix the body went 129 mm into Forbidden Area9 on this drive.
     run_log = root_dir / "forbidden.jsonl"

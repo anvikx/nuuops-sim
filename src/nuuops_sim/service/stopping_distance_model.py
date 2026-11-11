@@ -1,5 +1,7 @@
 import math
 
+from nuuops_sim.service.speed_ramp import SpeedRamp
+
 
 class StoppingDistanceModel:
     """Distance the robot keeps to an obstacle at a given speed.
@@ -31,14 +33,13 @@ class StoppingDistanceModel:
             msg = "linear_deceleration_mm_s2 must be positive"
             raise ValueError(msg)
         self._front_clearance_mm = front_clearance_mm
-        self._padding_slow_mm = front_padding_at_slow_speed_mm
-        self._padding_fast_mm = front_padding_at_fast_speed_mm
-        self._slow_speed_mm_s = slow_speed_mm_s
-        self._fast_speed_mm_s = fast_speed_mm_s
         self._deceleration_mm_s2 = linear_deceleration_mm_s2
-        self._padding_per_speed_s = (
-            front_padding_at_fast_speed_mm - front_padding_at_slow_speed_mm
-        ) / (fast_speed_mm_s - slow_speed_mm_s)
+        self._padding = SpeedRamp(
+            front_padding_at_slow_speed_mm,
+            front_padding_at_fast_speed_mm,
+            slow_speed_mm_s,
+            fast_speed_mm_s,
+        )
 
     @property
     def linear_deceleration_mm_s2(self) -> float:
@@ -46,23 +47,17 @@ class StoppingDistanceModel:
 
     def stopping_distance_mm(self, speed_mm_s: float) -> float:
         braking_mm = speed_mm_s**2 / (2.0 * self._deceleration_mm_s2)
-        return self._front_clearance_mm + self._padding_mm(speed_mm_s) + braking_mm
+        return self._front_clearance_mm + self._padding.at(speed_mm_s) + braking_mm
 
     def max_speed_mm_s(self, gap_mm: float) -> float:
         """Highest speed whose stopping distance fits in gap_mm, 0 when standing is too close."""
         if gap_mm <= self.stopping_distance_mm(0.0):
             return 0.0
-        if gap_mm <= self.stopping_distance_mm(self._slow_speed_mm_s):
-            return self._speed_with_flat_padding(gap_mm, self._padding_slow_mm)
-        if gap_mm >= self.stopping_distance_mm(self._fast_speed_mm_s):
-            return self._speed_with_flat_padding(gap_mm, self._padding_fast_mm)
+        if gap_mm <= self.stopping_distance_mm(self._padding.slow_speed_mm_s):
+            return self._speed_with_flat_padding(gap_mm, self._padding.at_slow_speed_mm)
+        if gap_mm >= self.stopping_distance_mm(self._padding.fast_speed_mm_s):
+            return self._speed_with_flat_padding(gap_mm, self._padding.at_fast_speed_mm)
         return self._speed_in_padding_ramp(gap_mm)
-
-    def _padding_mm(self, speed_mm_s: float) -> float:
-        clamped_mm_s = min(max(speed_mm_s, self._slow_speed_mm_s), self._fast_speed_mm_s)
-        return self._padding_slow_mm + self._padding_per_speed_s * (
-            clamped_mm_s - self._slow_speed_mm_s
-        )
 
     def _speed_with_flat_padding(self, gap_mm: float, padding_mm: float) -> float:
         free_mm = gap_mm - self._front_clearance_mm - padding_mm
@@ -70,11 +65,11 @@ class StoppingDistanceModel:
 
     def _speed_in_padding_ramp(self, gap_mm: float) -> float:
         # Solves v^2 / (2a) + k v + (clearance + padding_slow - k slow - gap) = 0 for v > 0.
-        slope = self._padding_per_speed_s
+        slope = self._padding.slope_s
         constant_mm = (
             self._front_clearance_mm
-            + self._padding_slow_mm
-            - slope * self._slow_speed_mm_s
+            + self._padding.at_slow_speed_mm
+            - slope * self._padding.slow_speed_mm_s
             - gap_mm
         )
         half_inverse = 1.0 / (2.0 * self._deceleration_mm_s2)

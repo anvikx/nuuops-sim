@@ -4,6 +4,7 @@ from nuuops_sim.event import NavigationEvent, NavigationEventListener
 from nuuops_sim.model import RobotBodySpec
 from nuuops_sim.port import SensorPort, SimEnginePort
 from nuuops_sim.service import (
+    FootprintSweep,
     GlobalPlanner,
     LaserHitMapper,
     NavigationController,
@@ -12,6 +13,7 @@ from nuuops_sim.service import (
     OccupancyGrid,
     PathFollower,
     RobotBody,
+    SpeedRamp,
     StoppingDistanceModel,
 )
 
@@ -24,6 +26,8 @@ PADDING_FAST_MM = 100.0
 SLOW_SPEED_MM_S = 300.0
 FAST_SPEED_MM_S = 800.0
 INFLATION_RADIUS_MM = 348.0
+SIDE_CLEARANCE_SLOW_MM = 50.0
+SIDE_CLEARANCE_FAST_MM = 75.0
 RULES = NavigationRules(
     arrival_position_tolerance_mm=100.0,
     arrival_heading_tolerance_deg=2.0,
@@ -78,11 +82,16 @@ class NavigationRig:
             spec.linear_deceleration_mm_s2,
         )
         self.laser_names = tuple(laser.name for laser in spec.lasers)
-        follower = PathFollower(spec, sensors, self.laser_names, stopping)
+        side_clearance = SpeedRamp(
+            SIDE_CLEARANCE_SLOW_MM, SIDE_CLEARANCE_FAST_MM, SLOW_SPEED_MM_S, FAST_SPEED_MM_S
+        )
+        follower = PathFollower(
+            spec, sensors, self.laser_names, stopping, FootprintSweep(spec, side_clearance)
+        )
         self.planner = NavigationPlanner(
             world,
-            # The radius the app plans with. Less lets pure pursuit cut corners into obstacles.
-            GlobalPlanner(OccupancyGrid(world, spec.circumscribed_radius_mm)),
+            # The radius the app plans with when the map UseRadiusForPlan is false.
+            GlobalPlanner(OccupancyGrid(world, spec.footprint_width_mm / 2)),
             LaserHitMapper(sensors, spec.lasers),
         )
         self.controller = NavigationController(

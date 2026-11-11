@@ -222,7 +222,8 @@ class NavigationController(NavigationPort, NavigationFaultTarget):
         if run.phase is DrivePhase.FOLLOWING:
             run.timer.advance(dt_s, run.remaining_mm(pose))
             self._reroute_if_blocked(run, pose, dt_s)
-            self._body.command_velocity(self._follower.twist_toward(run.path, pose))
+            speed_mm_s = self._body.odometry().twist.linear_mm_s
+            self._body.command_velocity(self._follower.twist_toward(run.path, pose, speed_mm_s))
             return
 
         error_deg = self._aligner.error_deg(pose.heading_deg, run.target.heading_deg)

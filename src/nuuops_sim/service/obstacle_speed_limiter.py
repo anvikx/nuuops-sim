@@ -43,6 +43,19 @@ class ObstacleSpeedLimiter:
             return NO_LIMIT_MM_S
         return self._stopping.max_speed_mm_s(nearest_obstacle_mm)
 
+    def travel_limit_mm(self, bearing_deg: float) -> float:
+        """How far the robot can still drive toward bearing_deg before it must stand.
+
+        0 before the first scan, to fail closed.
+        """
+        try:
+            nearest_obstacle_mm = self._nearest_obstacle_mm(bearing_deg)
+        except RuntimeError:
+            return 0.0
+        if nearest_obstacle_mm is None:
+            return math.inf
+        return max(0.0, nearest_obstacle_mm - self._stopping.stopping_distance_mm(0.0))
+
     def is_blocked(self, bearing_deg: float) -> bool:
         """A seen hit is too close to move toward bearing_deg. False before the first scan."""
         try:
