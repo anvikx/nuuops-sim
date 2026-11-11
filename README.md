@@ -150,6 +150,12 @@ uv run nuuops-sim [options]
 | `NUUOPS_SIM_MQTT_USERNAME` | none | MQTT login. Needed with `--mqtt-url`. |
 | `NUUOPS_SIM_MQTT_PASSWORD` | none | MQTT password. Needed with `--mqtt-url`. Never a CLI argument, because `ps` shows arguments. |
 
+To keep the passwords in a file, copy `.env.example` to `.env`, set the values and run `chmod 600 .env`. git and Docker ignore `.env`. uv loads it, and a variable set in the shell takes precedence:
+
+```sh
+uv run --env-file .env nuuops-sim --mqtt-url mqtts://127.0.0.1:8883
+```
+
 Exit codes:
 
 | Code | Meaning |

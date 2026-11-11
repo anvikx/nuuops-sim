@@ -10,3 +10,5 @@ __pycache__/
 file.log
 # Broker CA, keys and password file from docker/mqtt/make-secrets.sh.
 /docker/mqtt/secrets/
+# Local passwords for uv run --env-file, see .env.example.
+/.env

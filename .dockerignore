@@ -9,6 +9,7 @@
 .coverage
 file.log
 LEDGER.md
+.env
 runs
 data
 docker
