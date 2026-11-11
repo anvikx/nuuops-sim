@@ -1,4 +1,4 @@
-"""Bare queryDockStatus (ARCL manual 5.74, vault arcl_commands.md:712-719).
+"""Bare queryDockStatus (ARCL manual 5.74, vault arcl_commands.md:721-728).
 
 NuuOps does not send it.
 """

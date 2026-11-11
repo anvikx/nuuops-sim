@@ -22,7 +22,7 @@ from nuuops_sim.protocol import (
 )
 
 # Command words and reply formats: NuuOps ArclBridge.java:401 and :408, vault arcl_commands.md
-# lines 724-765. NuuOps sends faultsGet, not queryFaults, and never sends cancel, patrolResume,
+# lines 739-780. NuuOps sends faultsGet, not queryFaults, and never sends cancel, patrolResume,
 # doTask, say, play or the queue commands, so those have no parser entry.
 
 

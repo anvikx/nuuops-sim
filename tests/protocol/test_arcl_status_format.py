@@ -53,7 +53,7 @@ def formatter() -> ArclLineFormatter:
 
 
 def test_status_matches_the_real_robot_reply_in_order(formatter) -> None:
-    # vault arcl_commands.md:552-559 (tested on the real robot). The extended line comes first.
+    # vault arcl_commands.md:561-568 (tested on the real robot). The extended line comes first.
     assert formatter.format_status(make_telemetry()) == (
         "ExtendedStatusForHumans: Arrived at Infront Of Dock",
         "Status: Arrived at Infront Of Dock",
@@ -65,7 +65,7 @@ def test_status_matches_the_real_robot_reply_in_order(formatter) -> None:
 
 
 def test_missing_temperature_is_sent_as_minus_127(formatter) -> None:
-    # vault arcl_commands.md:590 and RobotTelemetry docstring
+    # vault arcl_commands.md:599 and RobotTelemetry docstring
     lines = formatter.format_status(make_telemetry(temperature_deg_c=None))
 
     assert lines[-1] == "Temperature: -127"
@@ -113,7 +113,7 @@ def docked_telemetry(docking_state: DockingState = DockingState.DOCKED) -> Robot
 
 
 def test_docked_robot_reports_the_docking_states_in_status(formatter) -> None:
-    # vault arcl_commands.md:595 (tested on the real robot): the docking words replace the
+    # vault arcl_commands.md:604 (tested on the real robot): the docking words replace the
     # activity words, and the activity target name is dropped.
     lines = formatter.format_status(docked_telemetry())
 

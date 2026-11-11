@@ -118,7 +118,7 @@ class ArclCommandExecutor:
         try:
             self._navigation.go_to_goal(goal_name)
         except KeyError:
-            # vault arcl_commands.md:2026. The vault has no text for a goal the map lacks, so
+            # vault arcl_commands.md:2041. The vault has no text for a goal the map lacks, so
             # the failed goal line is the closest documented answer.
             failure = FailedGoingTo(_NO_STAMP_US, goal_name, "unknown goal")
             self._reply(session_id, [self._formatter.format_event(failure)])

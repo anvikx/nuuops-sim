@@ -56,7 +56,7 @@ class NavigationController(NavigationPort, NavigationFaultTarget):
     Tick order: commands arrive in the inbox step, step() sets the drive command before the
     body moves, post_step() judges the result after the engine and the sensors moved. A
     command that fails at once still sends its start event first, as the real robot does
-    (vault arcl_commands.md:294: "Going to point", then "Error: Cannot find path").
+    (vault arcl_commands.md:303: "Going to point", then "Error: Cannot find path").
     """
 
     def __init__(

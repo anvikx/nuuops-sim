@@ -33,8 +33,8 @@ _E_STOP_LINES = {
     EStopState.RELEASED: prefixes.E_STOP_RELIEVED,
 }
 
-# Vault arcl_commands.md:582 shows the docked Status field as DockingState: <state>, with
-# a generic state, and :595 tests Docked on the real robot. Undocked is not here: the robot
+# Vault arcl_commands.md:591 shows the docked Status field as DockingState: <state>, with
+# a generic state, and :604 tests Docked on the real robot. Undocked is not here: the robot
 # is then a normal navigating robot, so the activity words apply.
 _DOCKING_STATES_IN_STATUS = frozenset(
     {DockingState.DOCKING, DockingState.DOCKED, DockingState.UNDOCKING}
@@ -131,7 +131,7 @@ class ArclLineFormatter:
         )
 
     def format_one_line_status(self, telemetry: RobotTelemetry) -> str:
-        """Same fields as format_status, joined on one line (vault arcl_commands.md:570)."""
+        """Same fields as format_status, joined on one line (vault arcl_commands.md:579)."""
         return (
             f"{prefixes.STATUS} {self.status_text(telemetry)} "
             f"{prefixes.BATTERY_STATE_OF_CHARGE} {telemetry.state_of_charge_percent:.1f} "
@@ -229,7 +229,7 @@ class ArclLineFormatter:
         return _STATUS_WORDS[activity]
 
     def _format_point(self, pose: Pose) -> str:
-        # vault arcl_commands.md:289: the real robot echoes x and y only.
+        # vault arcl_commands.md:298: the real robot echoes x and y only.
         return f"{round(pose.x_mm)} {round(pose.y_mm)}"
 
     def _format_docking_state(self, event: DockingStateChanged) -> str:

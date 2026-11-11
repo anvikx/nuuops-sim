@@ -16,16 +16,16 @@ ARRIVED_AT_POINT = "Arrived at point"
 FAILED_GOING_TO_GOAL = "Failed going to goal"
 # Vault arcl_commands.md, Error subtypes: the push carries this prefix, the Status text does not.
 ERROR = "Error:"
-# Vault arcl_commands.md:294 (tested): the robot answers an unreachable gotoPoint with this line.
+# Vault arcl_commands.md:303 (tested): the robot answers an unreachable gotoPoint with this line.
 # It sends the same line for every point failure, the vault has no other tested wording.
 CANNOT_FIND_PATH = "Cannot find path"
 INTERRUPTED = "Interrupted:"
 STOPPING = "Stopping"
 STOPPED = "Stopped"
 PATROLLING_ROUTE = "Patrolling route"
-# vault arcl_commands.md:243. A one lap patrol adds this word after the route name.
+# vault arcl_commands.md:252. A one lap patrol adds this word after the route name.
 ONCE_SUFFIX = "once"
-DRIVING_TO = "Driving to"  # vault arcl_commands.md:536 (manual status example)
+DRIVING_TO = "Driving to"  # vault arcl_commands.md:545 (manual status example)
 FINISHED_PATROLLING_ROUTE = "Finished patrolling route"
 
 # NuuOps ArclResponseParser.java:254-257.
@@ -33,7 +33,7 @@ DOCKING_STATE = "DockingState:"
 FORCED_STATE = "ForcedState:"
 CHARGE_STATE = "ChargeState:"
 
-# vault arcl_commands.md:719 (queryDockStatus). ChargeState words: Not, Bulk, Overcharge, Float.
+# vault arcl_commands.md:728 (queryDockStatus). ChargeState words: Not, Bulk, Overcharge, Float.
 # model.ChargeState.CHARGING and model.ForcedDockingState.NONE have no word on the real robot.
 DOCKING_STATE_WORDS = {
     DockingState.DOCKING: "Docking",
@@ -52,20 +52,20 @@ CHARGE_STATE_WORDS = {
     ChargeState.FLOAT: "Float",
 }
 
-# NuuOps ArclResponseParser.java:123-142 (queryMotors reply). Vault arcl_commands.md:731-738.
+# NuuOps ArclResponseParser.java:123-142 (queryMotors reply). Vault arcl_commands.md:746-753.
 # The user deferred the EStop wording, so the queryMotors lines below are unconfirmed.
 MOTORS_ENABLED = "Motors enabled"
 E_STOP_PRESSED = "EStop pressed"
 E_STOP_RELIEVED = "EStop relieved but motors still disabled"
 
-# Vault arcl_commands.md:755-765 (faultsGet). NuuOps ArclResponseParser.java:150-158 needs all
+# Vault arcl_commands.md:770-780 (faultsGet). NuuOps ArclResponseParser.java:150-158 needs all
 # seven fields. The vault leaves <type> open, so the type word is unconfirmed.
 FAULT_ENTRY = "FaultList:"
 FAULT_TYPE_APPLICATION = "Fault_Application"
 END_OF_FAULT_LIST = "End of FaultList"
 
 # NuuOps ArclResponseParser.java:34-38 (oneLineStatus) and :186-193 (mapObjectInfo).
-# Vault arcl_commands.md:570-590 and :1541-1567 (both tested).
+# Vault arcl_commands.md:579-599 and :1556-1582 (both tested).
 BATTERY_STATE_OF_CHARGE = "StateOfCharge:"
 MAP_OBJECT_INFO_ENTRY = "MapObjectInfo:"
 MAP_OBJECT_COORDINATES = "MapObjectInfoCoord:"
@@ -77,21 +77,21 @@ GOAL_ENTRY = "Goal:"
 ROUTE_ENTRY = "Route:"
 END_OF_GOALS = "End of goals"
 END_OF_ROUTES = "End of routes"
-ROUTES_HEADER = "Routes"  # vault arcl_commands.md:620, first line of the getRoutes reply
+ROUTES_HEADER = "Routes"  # vault arcl_commands.md:629, first line of the getRoutes reply
 
 # vault arcl_commands.md:53 (manual 4.1): the reply to a mistyped command is exactly this.
 UNKNOWN_COMMAND = "Unknown command"
 # NuuOps ArclConnectionTest.java:207. The vault does not document the reply to a bad argument.
 COMMAND_ERROR_DESCRIPTION = "CommandErrorDescription:"
 
-# vault arcl_commands.md:552-559 (status reply, tested). Lines come in this order.
+# vault arcl_commands.md:561-568 (status reply, tested). Lines come in this order.
 EXTENDED_STATUS = "ExtendedStatusForHumans:"
 STATUS = "Status:"
 STATE_OF_CHARGE = "StateOfCharge:"
 LOCATION = "Location:"
 LOCALIZATION_SCORE = "LocalizationScore:"
 TEMPERATURE = "Temperature:"
-# vault arcl_commands.md:590 and RobotTelemetry: sent when the robot has no sensor reading.
+# vault arcl_commands.md:599 and RobotTelemetry: sent when the robot has no sensor reading.
 NO_TEMPERATURE_READING = -127
 
 # NuuOps ArclConnection.java:121-148. It reads one prompt line, sends the password, then reads

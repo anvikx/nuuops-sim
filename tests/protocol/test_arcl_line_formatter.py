@@ -40,7 +40,7 @@ def formatter() -> ArclLineFormatter:
     [
         # SimulatedRobotBridge.java:143, ArclMessageClassifier.java:42
         (GoingTo(STAMP_US, "Goal 3"), "Going to Goal 3"),
-        # vault arcl_commands.md:289 (tested): x and y only, no heading
+        # vault arcl_commands.md:298 (tested): x and y only, no heading
         (GoingToPoint(STAMP_US, POINT), "Going to point 1500 -250"),
         # SimulatedRobotBridge.java:162, ArclMessageClassifier.java:56-63
         (Arrived(STAMP_US, "Goal 3"), "Arrived at Goal 3"),
@@ -48,7 +48,7 @@ def formatter() -> ArclLineFormatter:
         (ArrivedAtPoint(STAMP_US, POINT), "Arrived at point 1500 -250 90"),
         # SimulatedRobotBridge.java:169; failure_reason has no place on the wire
         (FailedGoingTo(STAMP_US, "Goal 3", "no path"), "Error: Failed going to goal Goal 3"),
-        # vault arcl_commands.md:294 (tested): unreachable gotoPoint, no target in the line
+        # vault arcl_commands.md:303 (tested): unreachable gotoPoint, no target in the line
         (FailedGoingToPoint(STAMP_US, POINT, "no path"), "Error: Cannot find path"),
         # ArclResponseParser.java:278, ArclMessageClassifier.java:25-27
         (Interrupted(STAMP_US, GoingTo(STAMP_US, "Goal 3")), "Interrupted: Going to Goal 3"),
@@ -60,7 +60,7 @@ def formatter() -> ArclLineFormatter:
             Interrupted(STAMP_US, PatrolStarted(STAMP_US, "Loop", PatrolMode.REPEATED)),
             "Interrupted: Patrolling route Loop",
         ),
-        # vault arcl_commands.md:264
+        # vault arcl_commands.md:273
         (
             Interrupted(STAMP_US, PatrolStarted(STAMP_US, "Loop", PatrolMode.ONCE)),
             "Interrupted: Patrolling route Loop once",
@@ -69,7 +69,7 @@ def formatter() -> ArclLineFormatter:
         (Stopping(STAMP_US), "Stopping"),
         (Stopped(STAMP_US), "Stopped"),
         # SimulatedRobotBridge.java:209, ArclResponseParser.java:290-293
-        # vault arcl_commands.md:221 (patrol) and :243 (patrolOnce)
+        # vault arcl_commands.md:230 (patrol) and :252 (patrolOnce)
         (PatrolStarted(STAMP_US, "Loop", PatrolMode.REPEATED), "Patrolling route Loop"),
         (PatrolStarted(STAMP_US, "Loop", PatrolMode.ONCE), "Patrolling route Loop once"),
         # SimulatedRobotBridge.java:215, ArclMessageClassifier.java:21-23
@@ -81,7 +81,7 @@ def formatter() -> ArclLineFormatter:
             ),
             "DockingState: Docked ForcedState: Unforced ChargeState: Float",
         ),
-        # vault arcl_commands.md:719: the real robot prints "Not", not "NotCharging"
+        # vault arcl_commands.md:728: the real robot prints "Not", not "NotCharging"
         (
             DockingStateChanged(
                 STAMP_US,
@@ -153,7 +153,7 @@ def test_empty_goal_list_is_only_the_terminator(formatter) -> None:
 
 
 def test_route_list_ends_with_terminator(formatter) -> None:
-    # vault arcl_commands.md:614-624: a "Routes" header line comes first
+    # vault arcl_commands.md:623-633: a "Routes" header line comes first
     assert formatter.route_list([Route("Loop", ("A", "B"))]) == [
         "Routes",
         "Route: Loop",

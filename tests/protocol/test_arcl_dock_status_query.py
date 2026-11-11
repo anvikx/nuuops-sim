@@ -20,7 +20,7 @@ from nuuops_sim.protocol import (
     command_words,
 )
 
-# ARCL manual 5.74 and vault arcl_commands.md:712-719. NuuOps does not send it.
+# ARCL manual 5.74 and vault arcl_commands.md:721-728. NuuOps does not send it.
 
 
 def test_parser_reads_the_word_in_any_case() -> None:
