@@ -53,6 +53,13 @@ front_clearance_mm: {source: map, parameter: "Path Planning Settings/FrontCleara
 # Measured from the side of the robot. Map sectors can set their own FreeSpace, the sim
 # reads the default only.
 plan_free_space_mm: {source: map, parameter: "Path Planning Settings/PlanFreeSpace"}
+# Grid cell size of the path planner.
+plan_resolution_mm: {source: map, parameter: "Path Planning Settings/PlanRes"}
+# false: the planner takes the robot as a circle of half the width, true: of turn_radius_mm.
+use_radius_for_plan: {source: map, parameter: "Path Planning Settings/UseRadiusForPlan"}
+# Kept between the side of the robot and the laser hits while it drives.
+side_clearance_at_slow_speed_mm: {source: map, parameter: "Path Planning Settings/SideClearanceAtSlowSpeed"}
+side_clearance_at_fast_speed_mm: {source: map, parameter: "Path Planning Settings/SideClearanceAtFastSpeed"}
 front_padding_at_slow_speed_mm: {source: map, parameter: "Path Planning Settings/FrontPaddingAtSlowSpeed"}
 front_padding_at_fast_speed_mm: {source: map, parameter: "Path Planning Settings/FrontPaddingAtFastSpeed"}
 slow_speed_mm_s: {source: map, parameter: "Path Planning Settings/SlowSpeed"}

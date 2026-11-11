@@ -8,6 +8,8 @@ SOURCE_KEY = "source"
 VALUE_KEY = "value"
 PARAMETER_KEY = "parameter"
 PARAMETER_SEPARATOR = "/"
+# MobilePlanner writes bool parameters as these words (map UseRadiusForPlan "Value=false").
+MAP_BOOLS = {"true": True, "false": False}
 
 
 class MapParameterResolver:
@@ -37,18 +39,20 @@ class MapParameterResolver:
         if entry.get(VALUE_KEY) is not None:
             msg = f"{parameter}: source 'map' takes the value from the map, remove 'value'"
             raise ConfigLoadError(msg)
-        return {**entry, VALUE_KEY: self._number(parameter)}
+        return {**entry, VALUE_KEY: self._value(parameter)}
 
-    def _number(self, parameter: str) -> float:
+    def _value(self, parameter: str) -> float | bool:
         parent, _, name = parameter.rpartition(PARAMETER_SEPARATOR)
         raw_value = self._map_config.get((parent, name))
         if raw_value is None:
             msg = f"{parameter}: parameter not found in the map config"
             raise ConfigLoadError(msg)
+        if raw_value in MAP_BOOLS:
+            return MAP_BOOLS[raw_value]
         try:
             number = float(raw_value)
         except ValueError as error:
-            msg = f"{parameter}: map value {raw_value!r} is not a number"
+            msg = f"{parameter}: map value {raw_value!r} is not a number or a bool"
             raise ConfigLoadError(msg) from error
         if not math.isfinite(number):
             msg = f"{parameter}: map value {raw_value!r} is not finite"

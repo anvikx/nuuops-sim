@@ -193,6 +193,30 @@ def test_non_numeric_map_value_fails_with_its_name() -> None:
         RobotProfileLoader().load(PROFILE_PATH, config)
 
 
+def test_planner_settings_come_from_the_map() -> None:
+    profile = RobotProfileLoader().load(PROFILE_PATH, MAP_CONFIG)
+
+    assert profile.plan_resolution_mm.value == 70
+    assert profile.use_radius_for_plan.value is False
+    assert profile.side_clearance_at_slow_speed_mm.value == 50
+    assert profile.side_clearance_at_fast_speed_mm.value == 75
+
+
+def test_map_bool_on_a_number_field_is_rejected() -> None:
+    # Pydantic would read "true" as 1.0 mm/s. A flag must never pass as a number.
+    config = {**MAP_CONFIG, ("Path Planning Settings", "MaxSpeed"): "true"}
+
+    with pytest.raises(ConfigLoadError, match="input_value=True, input_type=bool"):
+        RobotProfileLoader().load(PROFILE_PATH, config)
+
+
+def test_map_number_on_a_bool_field_is_rejected() -> None:
+    config = {**MAP_CONFIG, ("Path Planning Settings", "UseRadiusForPlan"): "1"}
+
+    with pytest.raises(ConfigLoadError, match="use_radius_for_plan"):
+        RobotProfileLoader().load(PROFILE_PATH, config)
+
+
 def test_value_given_with_source_map_is_rejected(tmp_path: Path) -> None:
     path = _mutated(tmp_path, lambda doc: doc["front_clearance_mm"].update(value=100))
 

@@ -1,6 +1,6 @@
 from typing import Self
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, StrictFloat, model_validator
 
 from nuuops_sim.config.sourced_value_rule import check_value_matches_source
 from nuuops_sim.config.strict_model_config import STRICT_MODEL_CONFIG
@@ -11,7 +11,8 @@ from nuuops_sim.config.value_source import ValueSource
 class SourcedFloat(BaseModel):
     model_config = STRICT_MODEL_CONFIG
 
-    value: float | None = None
+    # Strict, because lax mode reads True as 1.0 and a map flag on a number field would pass.
+    value: StrictFloat | None = None
     source: ValueSource
     parameter: str | None = None
 

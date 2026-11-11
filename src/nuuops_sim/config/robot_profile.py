@@ -4,6 +4,7 @@ from nuuops_sim.config.laser_profile import LaserProfile
 from nuuops_sim.config.non_negative_sourced_float import NonNegativeSourcedFloat
 from nuuops_sim.config.positive_sourced_float import PositiveSourcedFloat
 from nuuops_sim.config.positive_sourced_int import PositiveSourcedInt
+from nuuops_sim.config.sourced_bool import SourcedBool
 from nuuops_sim.config.strict_model_config import STRICT_MODEL_CONFIG
 from nuuops_sim.model.laser_spec import LaserSpec
 from nuuops_sim.model.robot_body_spec import RobotBodySpec
@@ -37,6 +38,10 @@ class RobotProfile(BaseModel):
     goal_occupied_fail_distance_mm: NonNegativeSourcedFloat
     front_clearance_mm: NonNegativeSourcedFloat
     plan_free_space_mm: NonNegativeSourcedFloat
+    plan_resolution_mm: PositiveSourcedFloat
+    use_radius_for_plan: SourcedBool
+    side_clearance_at_slow_speed_mm: NonNegativeSourcedFloat
+    side_clearance_at_fast_speed_mm: NonNegativeSourcedFloat
     front_padding_at_slow_speed_mm: NonNegativeSourcedFloat
     front_padding_at_fast_speed_mm: NonNegativeSourcedFloat
     slow_speed_mm_s: PositiveSourcedFloat
