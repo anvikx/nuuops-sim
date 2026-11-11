@@ -20,18 +20,23 @@ from nuuops_sim.protocol.malformed_command import MalformedCommand
 from nuuops_sim.protocol.map_object_info_command import MapObjectInfoCommand
 from nuuops_sim.protocol.one_line_status_command import OneLineStatusCommand
 from nuuops_sim.protocol.patrol_command import PatrolCommand
+from nuuops_sim.protocol.query_dock_status_command import QueryDockStatusCommand
 from nuuops_sim.protocol.query_motors_command import QueryMotorsCommand
 from nuuops_sim.protocol.status_command import StatusCommand
 from nuuops_sim.protocol.stop_command import StopCommand
+from nuuops_sim.protocol.undock_command import UndockCommand
 from nuuops_sim.protocol.unknown_command import UnknownCommand
 
-type _MotionCommand = GotoCommand | GotoPointCommand | PatrolCommand | StopCommand | DockCommand
+type _MotionCommand = (
+    GotoCommand | GotoPointCommand | PatrolCommand | StopCommand | DockCommand | UndockCommand
+)
 type _QueryCommand = (
     StatusCommand
     | OneLineStatusCommand
     | GetGoalsCommand
     | GetRoutesCommand
     | QueryMotorsCommand
+    | QueryDockStatusCommand
     | GetFaultsCommand
     | MapObjectInfoCommand
 )
@@ -43,8 +48,8 @@ _NO_STAMP_US = 0
 class ArclCommandExecutor:
     """Runs one parsed command at tick step 3 and queues its direct reply.
 
-    goto, gotoPoint, patrol, dock and stop get no echo. The real robot answers them only with
-    pushed events (Going to, Stopping, Stopped, DockingState), which ArclEventRelay sends.
+    goto, gotoPoint, patrol, dock, undock and stop get no echo. The real robot answers them only
+    with pushed events (Going to, Stopping, Stopped, DockingState), which ArclEventRelay sends.
     """
 
     def __init__(
@@ -64,7 +69,12 @@ class ArclCommandExecutor:
     def execute(self, session_id: str, command: ArclCommand) -> None:
         match command:
             case (
-                GotoCommand() | GotoPointCommand() | PatrolCommand() | StopCommand() | DockCommand()
+                GotoCommand()
+                | GotoPointCommand()
+                | PatrolCommand()
+                | StopCommand()
+                | DockCommand()
+                | UndockCommand()
             ):
                 self._start_motion(session_id, command)
             case (
@@ -74,6 +84,7 @@ class ArclCommandExecutor:
                 | GetGoalsCommand()
                 | GetRoutesCommand()
                 | QueryMotorsCommand()
+                | QueryDockStatusCommand()
                 | GetFaultsCommand()
             ):
                 self._answer_query(session_id, command)
@@ -98,6 +109,8 @@ class ArclCommandExecutor:
                 self._navigation.stop()
             case DockCommand():
                 self._navigation.dock()
+            case UndockCommand():
+                self._navigation.undock()
             case _:
                 assert_never(command)
 
@@ -135,6 +148,8 @@ class ArclCommandExecutor:
             case QueryMotorsCommand():
                 e_stop_state = self._telemetry.snapshot().e_stop_state
                 lines = [self._formatter.motor_state(e_stop_state)]
+            case QueryDockStatusCommand():
+                lines = [self._formatter.dock_status(self._telemetry.snapshot())]
             case GetFaultsCommand():
                 fault_names = self._telemetry.snapshot().active_fault_names
                 lines = self._formatter.fault_list(fault_names)

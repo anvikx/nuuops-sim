@@ -16,9 +16,11 @@ from nuuops_sim.protocol.malformed_command import MalformedCommand
 from nuuops_sim.protocol.map_object_info_command import MapObjectInfoCommand
 from nuuops_sim.protocol.one_line_status_command import OneLineStatusCommand
 from nuuops_sim.protocol.patrol_command import PatrolCommand
+from nuuops_sim.protocol.query_dock_status_command import QueryDockStatusCommand
 from nuuops_sim.protocol.query_motors_command import QueryMotorsCommand
 from nuuops_sim.protocol.status_command import StatusCommand
 from nuuops_sim.protocol.stop_command import StopCommand
+from nuuops_sim.protocol.undock_command import UndockCommand
 from nuuops_sim.protocol.unknown_command import UnknownCommand
 
 QUOTE = '"'
@@ -38,10 +40,12 @@ class ArclCommandParser:
             command_words.PATROL_ONCE: self._patrol_once,
             command_words.STOP: self._no_argument(StopCommand),
             command_words.DOCK: self._no_argument(DockCommand),
+            command_words.UNDOCK: self._no_argument(UndockCommand),
             command_words.STATUS: self._no_argument(StatusCommand),
             command_words.GET_GOALS: self._no_argument(GetGoalsCommand),
             command_words.GET_ROUTES: self._no_argument(GetRoutesCommand),
             command_words.QUERY_MOTORS: self._no_argument(QueryMotorsCommand),
+            command_words.QUERY_DOCK_STATUS: self._no_argument(QueryDockStatusCommand),
             command_words.GET_FAULTS: self._no_argument(GetFaultsCommand),
             command_words.ONE_LINE_STATUS: self._no_argument(OneLineStatusCommand),
             command_words.MAP_OBJECT_INFO: self._map_object_info,

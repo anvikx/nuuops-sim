@@ -22,6 +22,9 @@ class NavigationPort(ABC):
     def dock(self) -> None: ...
 
     @abstractmethod
+    def undock(self) -> None: ...
+
+    @abstractmethod
     def drive_velocity(self, twist: Twist) -> None:
         """Direct drive (ARCL ratioDrive); cancels the current goal."""
 

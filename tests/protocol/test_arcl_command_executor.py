@@ -122,6 +122,7 @@ def test_malformed_command_replies_with_reason() -> None:
         ("patrol Loop", ("patrol", ("Loop", PatrolMode.REPEATED))),
         ("patrolOnce Loop", ("patrol", ("Loop", PatrolMode.ONCE))),
         ("dock", ("dock", ())),
+        ("undock", ("undock", ())),
         ("stop", ("stop", ())),
     ],
 )

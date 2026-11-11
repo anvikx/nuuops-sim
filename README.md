@@ -171,6 +171,8 @@ Each client must send the password first. Command words are case insensitive.
 | `patrolOnce <route>` | Drive a map route once. |
 | `stop` | Stop the robot. |
 | `dock` | Drive to the dock and charge. |
+| `undock` | Leave the dock. Only a docked robot undocks. |
+| `queryDockStatus` | One `DockingState:` line: docking, forced and charge state. |
 | `status` | Status, battery, localization score, pose and temperature. |
 | `oneLineStatus` | The status on one line. |
 | `getGoals` | List the map goals. |

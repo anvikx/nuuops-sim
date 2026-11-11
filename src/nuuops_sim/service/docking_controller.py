@@ -24,19 +24,27 @@ from nuuops_sim.model import (
 from nuuops_sim.service.battery_model import BatteryModel
 from nuuops_sim.service.navigation_controller import NavigationController
 
-# Assumed: the map holds no dock approach time. The real robot drives in and out slowly.
+# Assumed: the map holds no dock approach time. The real robot drives in slowly.
 ASSUMED_DOCKING_DURATION_S = 5.0
-ASSUMED_UNDOCKING_DURATION_S = 5.0
+# The map holds no undock time either. The project owner set this value.
+UNDOCKING_DURATION_S = 3.0
 TIME_TOLERANCE_S = 1e-9
 
-# Charge words follow the vault dock example (arcl_commands.md:175-178, 197-199):
-# Docking is Bulk, Docked is Overcharge, Undocking is Float, Undocked is Not.
+# Charge words follow the ARCL manual 5.13 dock example: Docking starts at Not, Docked is
+# Overcharge, Undocked is Not. Undocking ends at Not, after _UNDOCK_CHARGE_STEPS.
 _STATES_AT = {
     DockingState.UNDOCKED: ChargeState.NOT_CHARGING,
-    DockingState.DOCKING: ChargeState.BULK,
+    DockingState.DOCKING: ChargeState.NOT_CHARGING,
     DockingState.DOCKED: ChargeState.OVERCHARGE,
-    DockingState.UNDOCKING: ChargeState.FLOAT,
+    DockingState.UNDOCKING: ChargeState.NOT_CHARGING,
 }
+# ARCL manual 5.97 example: while Undocking, the charger winds down from its docked state
+# through Float to Not. A floating robot starts at Float. The manual gives no timing, so all
+# steps go at the start of the undock.
+_UNDOCK_CHARGE_STEPS = (ChargeState.OVERCHARGE, ChargeState.FLOAT, ChargeState.NOT_CHARGING)
+# ARCL manual 5.13 example: the charger starts while still Docking, Bulk then Overcharge.
+# The manual gives no timing, so both steps go at the end of the approach, before Docked.
+_DOCK_CHARGE_STEPS = (ChargeState.BULK, ChargeState.OVERCHARGE)
 
 
 class DockingController(NavigationEventListener):
@@ -54,7 +62,7 @@ class DockingController(NavigationEventListener):
         battery: BatteryModel,
         stamp_us_source: Callable[[], int],
         docking_duration_s: float = ASSUMED_DOCKING_DURATION_S,
-        undocking_duration_s: float = ASSUMED_UNDOCKING_DURATION_S,
+        undocking_duration_s: float = UNDOCKING_DURATION_S,
     ) -> None:
         self._navigation = navigation
         self._docks = docks
@@ -69,6 +77,7 @@ class DockingController(NavigationEventListener):
         self._is_floating = False
         navigation.add_listener(self)
         navigation.set_dock_handler(self.dock)
+        navigation.set_undock_handler(self.undock)
 
     @property
     def docking_state(self) -> DockingState:
@@ -108,9 +117,14 @@ class DockingController(NavigationEventListener):
             self._emit_state()
             return
 
+        docked_charge_state = self.charge_state
         self._battery.is_docked = False
         self._remaining_s = self._undocking_duration_s
-        self._set_state(DockingState.UNDOCKING)
+        self._docking_state = DockingState.UNDOCKING
+        self._is_floating = False
+        first_step = _UNDOCK_CHARGE_STEPS.index(docked_charge_state)
+        for charge_state in _UNDOCK_CHARGE_STEPS[first_step:]:
+            self._emit_docking_line(charge_state)
 
     def step(self, dt_s: float) -> None:
         """Count the dock approach or the undock time. Runs after the sensor step."""
@@ -125,6 +139,8 @@ class DockingController(NavigationEventListener):
 
         self._remaining_s = None
         if self._docking_state is DockingState.DOCKING:
+            for charge_state in _DOCK_CHARGE_STEPS:
+                self._emit_docking_line(charge_state)
             self._battery.is_docked = True
             self._set_state(DockingState.DOCKED)
             return
@@ -181,12 +197,15 @@ class DockingController(NavigationEventListener):
         self._emit_state()
 
     def _emit_state(self) -> None:
+        self._emit_docking_line(self.charge_state)
+
+    def _emit_docking_line(self, charge_state: ChargeState) -> None:
         self._emit(
             DockingStateChanged(
                 self._stamp_us_source(),
                 self._docking_state,
                 self.forced_docking_state,
-                self.charge_state,
+                charge_state,
             )
         )
 

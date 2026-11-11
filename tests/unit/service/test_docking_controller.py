@@ -12,6 +12,8 @@ from nuuops_sim.event import (
     DockingStateChanged,
     FailedGoingToPoint,
     GoingToPoint,
+    Stopped,
+    Stopping,
 )
 from nuuops_sim.model import (
     ChargeState,
@@ -56,9 +58,11 @@ class Setup:
             UNDOCKING_S,
         )
         self.states: list[DockingStateChanged] = []
+        self.events: list[object] = []
         self.docking.add_listener(self)
 
     def on_navigation_event(self, event) -> None:
+        self.events.append(event)
         if isinstance(event, DockingStateChanged):
             self.states.append(event)
 
@@ -85,7 +89,9 @@ def test_dock_reports_docked_after_arrival_at_the_dock() -> None:
     assert ArrivedAtPoint in setup.rig.listener.event_types()
     assert state_words(setup) == [
         (DockingState.UNDOCKED, ChargeState.NOT_CHARGING),
+        (DockingState.DOCKING, ChargeState.NOT_CHARGING),
         (DockingState.DOCKING, ChargeState.BULK),
+        (DockingState.DOCKING, ChargeState.OVERCHARGE),
         (DockingState.DOCKED, ChargeState.OVERCHARGE),
     ]
     assert {event.forced_state for event in setup.states} == {ForcedDockingState.UNFORCED}
@@ -99,6 +105,16 @@ def test_dock_through_the_navigation_port() -> None:
     setup.run_until_state(DockingState.DOCKED)
 
     assert setup.docking.docking_state is DockingState.DOCKED
+
+
+def test_undock_through_the_navigation_port() -> None:
+    setup = Setup()
+    setup.docking.dock()
+    setup.run_until_state(DockingState.DOCKED)
+
+    setup.rig.controller.undock()
+
+    assert setup.docking.docking_state is DockingState.UNDOCKING
 
 
 def test_battery_charges_only_once_docked() -> None:
@@ -121,11 +137,31 @@ def test_undock_ends_with_stopping_and_stopped() -> None:
     setup.docking.undock()
     setup.run_until_state(DockingState.UNDOCKED)
 
+    # ARCL manual 5.97 example: the charger winds down through Float while Undocking.
     assert state_words(setup) == [
+        (DockingState.UNDOCKING, ChargeState.OVERCHARGE),
         (DockingState.UNDOCKING, ChargeState.FLOAT),
+        (DockingState.UNDOCKING, ChargeState.NOT_CHARGING),
         (DockingState.UNDOCKED, ChargeState.NOT_CHARGING),
     ]
+    assert [type(event) for event in setup.events[-2:]] == [Stopping, Stopped]
     assert setup.battery.is_docked is False
+
+
+def test_undock_from_float_skips_overcharge() -> None:
+    setup = Setup(battery=BatteryModel(20.0, initial_percent=100.0))
+    setup.docking.dock()
+    setup.run_until_state(DockingState.DOCKED)
+    setup.rig.tick()
+    setup.states.clear()
+
+    setup.docking.undock()
+
+    assert state_words(setup) == [
+        (DockingState.UNDOCKING, ChargeState.FLOAT),
+        (DockingState.UNDOCKING, ChargeState.NOT_CHARGING),
+    ]
+    assert setup.docking.charge_state is ChargeState.NOT_CHARGING
 
 
 def test_another_goto_leaves_the_dock() -> None:

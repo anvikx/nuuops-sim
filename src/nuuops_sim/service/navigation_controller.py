@@ -86,6 +86,7 @@ class NavigationController(NavigationPort, NavigationFaultTarget):
         self._blocked_goal_names: set[str] = set()
         self._is_next_drive_failing = False
         self._dock_handler: Callable[[], None] | None = None
+        self._undock_handler: Callable[[], None] | None = None
 
     @property
     def activity(self) -> RobotActivity:
@@ -144,6 +145,16 @@ class NavigationController(NavigationPort, NavigationFaultTarget):
             raise RuntimeError(msg)
 
         self._dock_handler()
+
+    def set_undock_handler(self, handler: Callable[[], None]) -> None:
+        self._undock_handler = handler
+
+    def undock(self) -> None:
+        if self._undock_handler is None:
+            msg = "no undock handler set, build a DockingController"
+            raise RuntimeError(msg)
+
+        self._undock_handler()
 
     def drive_velocity(self, twist: Twist) -> None:
         if self._is_estopped:

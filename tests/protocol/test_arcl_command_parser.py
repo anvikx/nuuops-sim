@@ -13,6 +13,7 @@ from nuuops_sim.protocol import (
     PatrolCommand,
     StatusCommand,
     StopCommand,
+    UndockCommand,
     UnknownCommand,
 )
 
@@ -29,6 +30,7 @@ def parser() -> ArclCommandParser:
     [
         ("stop", StopCommand),
         ("dock", DockCommand),
+        ("undock", UndockCommand),
         ("status", StatusCommand),
         ("getGoals", GetGoalsCommand),
         ("getRoutes", GetRoutesCommand),

@@ -6,10 +6,12 @@ PATROL = "patrol"
 PATROL_ONCE = "patrolonce"
 STOP = "stop"
 DOCK = "dock"
+UNDOCK = "undock"
 STATUS = "status"
 GET_GOALS = "getgoals"
 GET_ROUTES = "getroutes"
 QUERY_MOTORS = "querymotors"
+QUERY_DOCK_STATUS = "querydockstatus"
 GET_FAULTS = "faultsget"
 ONE_LINE_STATUS = "onelinestatus"
 MAP_OBJECT_INFO = "mapobjectinfo"
@@ -21,10 +23,12 @@ ALL = (
     PATROL_ONCE,
     STOP,
     DOCK,
+    UNDOCK,
     STATUS,
     GET_GOALS,
     GET_ROUTES,
     QUERY_MOTORS,
+    QUERY_DOCK_STATUS,
     GET_FAULTS,
     ONE_LINE_STATUS,
     MAP_OBJECT_INFO,

@@ -446,6 +446,13 @@ def test_dock_without_a_handler_fails_loudly() -> None:
         rig.controller.dock()
 
 
+def test_undock_without_a_handler_fails_loudly() -> None:
+    rig = make_rig()
+
+    with pytest.raises(RuntimeError, match="no undock handler"):
+        rig.controller.undock()
+
+
 def test_patrol_once_visits_goals_in_order_then_finishes() -> None:
     rig = make_rig()
 

@@ -88,6 +88,9 @@ class FakeNavigationPort(NavigationPort):
     def dock(self) -> None:
         self.calls.append(("dock", ()))
 
+    def undock(self) -> None:
+        self.calls.append(("undock", ()))
+
     def drive_velocity(self, twist: Twist) -> None:
         self.calls.append(("drive_velocity", (twist,)))
 

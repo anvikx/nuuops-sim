@@ -37,6 +37,7 @@ from nuuops_sim.protocol.outbound_line import OutboundLine
 from nuuops_sim.protocol.paho_mqtt_connection import PahoMqttConnection
 from nuuops_sim.protocol.patrol_command import PatrolCommand
 from nuuops_sim.protocol.period_timer import PeriodTimer
+from nuuops_sim.protocol.query_dock_status_command import QueryDockStatusCommand
 from nuuops_sim.protocol.query_motors_command import QueryMotorsCommand
 from nuuops_sim.protocol.queued_arcl_command import QueuedArclCommand
 from nuuops_sim.protocol.score_request_parser import ScoreRequestParser
@@ -44,6 +45,7 @@ from nuuops_sim.protocol.sensor_entity_builder import SensorEntityBuilder
 from nuuops_sim.protocol.sensor_entity_writer import SensorEntityWriter
 from nuuops_sim.protocol.status_command import StatusCommand
 from nuuops_sim.protocol.stop_command import StopCommand
+from nuuops_sim.protocol.undock_command import UndockCommand
 from nuuops_sim.protocol.unknown_command import UnknownCommand
 
 __all__ = [
@@ -86,6 +88,7 @@ __all__ = [
     "PahoMqttConnection",
     "PatrolCommand",
     "PeriodTimer",
+    "QueryDockStatusCommand",
     "QueryMotorsCommand",
     "QueuedArclCommand",
     "ScoreRequestParser",
@@ -93,5 +96,6 @@ __all__ = [
     "SensorEntityWriter",
     "StatusCommand",
     "StopCommand",
+    "UndockCommand",
     "UnknownCommand",
 ]

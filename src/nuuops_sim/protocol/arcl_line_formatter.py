@@ -108,6 +108,11 @@ class ArclLineFormatter:
             return prefixes.E_STOP_PRESSED
         return prefixes.MOTORS_ENABLED
 
+    def dock_status(self, telemetry: RobotTelemetry) -> str:
+        return self._docking_words(
+            telemetry.docking_state, telemetry.forced_docking_state, telemetry.charge_state
+        )
+
     def unknown_command(self) -> str:
         return prefixes.UNKNOWN_COMMAND
 
