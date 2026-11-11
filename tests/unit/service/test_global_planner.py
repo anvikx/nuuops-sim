@@ -1,4 +1,6 @@
+import math
 import time
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -213,3 +215,97 @@ def test_plan_around_hits_with_no_hits_equals_the_static_plan():
     path = planner.plan_around_hits(start, goal, np.empty((0, 2)))
 
     assert path.length_mm == pytest.approx(planner.plan(start, goal).length_mm)
+
+
+SQUARE_AREA = ForbiddenArea(
+    "square", ((4000.0, 4000.0), (6000.0, 4000.0), (6000.0, 6000.0), (4000.0, 6000.0))
+)
+ROBOT_RADIUS_MM = 450.0
+# The side of a 500 mm wide robot plus the PlanFreeSpace of robomo.map.
+PREFERRED_CLEARANCE_MM = 250.0 + 1000.0
+# A wall end that sticks into a 4 m corridor, 1.5 m short of the centre line.
+WALL_END_WALLS = [[0, 0, 10000, 0], [0, 4000, 10000, 4000], [5000, 0, 5000, 1500]]
+
+
+def _y_mm_at(path, x_mm):
+    """The y of the path where it crosses x_mm, by linear interpolation."""
+    for (start_x_mm, start_y_mm), (end_x_mm, end_y_mm) in pairwise(path.waypoints_mm):
+        if (
+            min(start_x_mm, end_x_mm) <= x_mm <= max(start_x_mm, end_x_mm)
+            and start_x_mm != end_x_mm
+        ):
+            share = (x_mm - start_x_mm) / (end_x_mm - start_x_mm)
+            return start_y_mm + share * (end_y_mm - start_y_mm)
+    msg = f"path does not cross x = {x_mm} mm"
+    raise AssertionError(msg)
+
+
+def _polyline_length_mm(path):
+    return sum(math.dist(start, end) for start, end in pairwise(path.waypoints_mm))
+
+
+def test_forbidden_area_is_inflated_by_radius():
+    # The robot centre keeps the radius from a forbidden area, as from a wall, so no part of
+    # the body enters it.
+    grid = OccupancyGrid(synthetic_world([[0, 0, 10000, 0]], [SQUARE_AREA]), ROBOT_RADIUS_MM)
+
+    assert grid.is_blocked(5000.0, 3700.0)
+    assert not grid.is_blocked(5000.0, 3400.0)
+
+
+def test_path_keeps_the_preferred_clearance_when_there_is_room():
+    # The shortest path skims the wall end at the inflation radius. Any pure pursuit error
+    # then puts the robot centre in a blocked cell, and no replan can start from there.
+    grid = OccupancyGrid(
+        synthetic_world(WALL_END_WALLS),
+        ROBOT_RADIUS_MM,
+        preferred_clearance_mm=PREFERRED_CLEARANCE_MM,
+    )
+
+    path = GlobalPlanner(grid).plan(Pose(500.0, 2000.0, 0.0), Pose(9500.0, 2000.0, 0.0))
+
+    # Halfway between the wall end (1500) and the far wall (4000) is 2750.
+    assert _y_mm_at(path, 5000.0) == pytest.approx(2750.0, abs=CELL_SIZE_MM)
+
+
+def test_path_length_is_the_length_of_its_waypoints():
+    grid = OccupancyGrid(
+        synthetic_world(WALL_END_WALLS),
+        ROBOT_RADIUS_MM,
+        preferred_clearance_mm=PREFERRED_CLEARANCE_MM,
+    )
+
+    path = GlobalPlanner(grid).plan(Pose(500.0, 2000.0, 0.0), Pose(9500.0, 2000.0, 0.0))
+
+    assert path.length_mm == pytest.approx(_polyline_length_mm(path))
+
+
+def test_start_in_the_clearance_band_plans_from_the_nearest_free_cell():
+    # The robot stands 300 mm from a wall, inside the 450 mm band but clear of the wall.
+    planner = GlobalPlanner(OccupancyGrid(synthetic_world(CORRIDOR_WALLS), ROBOT_RADIUS_MM))
+
+    path = planner.plan(Pose(500.0, 300.0, 0.0), Pose(9500.0, 2000.0, 0.0))
+
+    # The first leg leaves the band before the path turns to the goal.
+    assert path.waypoints_mm[0] == pytest.approx((500.0, 300.0), abs=CELL_SIZE_MM / 2)
+    free_x_mm, free_y_mm = path.waypoints_mm[1]
+    assert free_x_mm == pytest.approx(500.0, abs=CELL_SIZE_MM)
+    assert ROBOT_RADIUS_MM <= free_y_mm <= ROBOT_RADIUS_MM + CELL_SIZE_MM
+
+
+def test_start_in_a_forbidden_area_raises():
+    planner = GlobalPlanner(
+        OccupancyGrid(synthetic_world([[0, 0, 10000, 0]], [SQUARE_AREA]), ROBOT_RADIUS_MM)
+    )
+
+    with pytest.raises(NoPathError, match="start"):
+        planner.plan(Pose(5000.0, 5000.0, 0.0), Pose(1000.0, 1000.0, 0.0))
+
+
+def test_start_in_a_gap_narrower_than_the_robot_raises():
+    # Both free sides are behind a wall. Moving the start there would plan through it.
+    gap_walls = [[0, 1500, 10000, 1500], [0, 2000, 10000, 2000], [0, 0, 10000, 0]]
+    planner = GlobalPlanner(OccupancyGrid(synthetic_world(gap_walls), ROBOT_RADIUS_MM))
+
+    with pytest.raises(NoPathError, match="start"):
+        planner.plan(Pose(5000.0, 1750.0, 0.0), Pose(5000.0, 5000.0, 0.0))

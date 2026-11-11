@@ -1,0 +1,15 @@
+# The shortest path from Stage to HallwayMid skims the corner of Forbidden Area9. The robot
+# must keep its whole body out of the area and arrive.
+name: goto-past-forbidden-area
+seed: 1
+map_name: robomo
+robot_profile_name: ld90-nuusku
+start_pose: {x_mm: 6636, y_mm: 353, heading_deg: 0}  # goal "Stage"
+faults: []
+commands:
+  - {at_s: 0, line: "goto HallwayMid"}
+checks:
+  - type: arcl_lines_in_order
+    lines: ["Going to HallwayMid", "Arrived at HallwayMid"]
+    # About 17 s.
+    within_s: 30

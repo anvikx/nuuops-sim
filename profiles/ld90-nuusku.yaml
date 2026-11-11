@@ -50,6 +50,9 @@ goal_occupied_fail_distance_mm: {source: map, parameter: "Path Planning Settings
 # Clearance. FrontClearance also exists under Docking (50), FollowGuide and Move: Path Defaults,
 # so the parent in the parameter matters.
 front_clearance_mm: {source: map, parameter: "Path Planning Settings/FrontClearance"}
+# Measured from the side of the robot. Map sectors can set their own FreeSpace, the sim
+# reads the default only.
+plan_free_space_mm: {source: map, parameter: "Path Planning Settings/PlanFreeSpace"}
 front_padding_at_slow_speed_mm: {source: map, parameter: "Path Planning Settings/FrontPaddingAtSlowSpeed"}
 front_padding_at_fast_speed_mm: {source: map, parameter: "Path Planning Settings/FrontPaddingAtFastSpeed"}
 slow_speed_mm_s: {source: map, parameter: "Path Planning Settings/SlowSpeed"}

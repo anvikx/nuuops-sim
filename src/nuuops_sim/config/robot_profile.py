@@ -36,6 +36,7 @@ class RobotProfile(BaseModel):
     replan_attempt_limit: PositiveSourcedInt
     goal_occupied_fail_distance_mm: NonNegativeSourcedFloat
     front_clearance_mm: NonNegativeSourcedFloat
+    plan_free_space_mm: NonNegativeSourcedFloat
     front_padding_at_slow_speed_mm: NonNegativeSourcedFloat
     front_padding_at_fast_speed_mm: NonNegativeSourcedFloat
     slow_speed_mm_s: PositiveSourcedFloat

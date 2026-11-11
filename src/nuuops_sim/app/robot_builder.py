@@ -142,7 +142,13 @@ class RobotBuilder:
         laser_names = tuple(laser.name for laser in body_spec.lasers)
         planner = NavigationPlanner(
             world,
-            GlobalPlanner(OccupancyGrid(world, body_spec.circumscribed_radius_mm)),
+            GlobalPlanner(
+                OccupancyGrid(
+                    world,
+                    body_spec.circumscribed_radius_mm,
+                    preferred_clearance_mm=_preferred_clearance_mm(profile, body_spec),
+                )
+            ),
             LaserHitMapper(sensors, body_spec.lasers),
         )
         return NavigationController(
@@ -165,3 +171,9 @@ class RobotBuilder:
             profile.fast_speed_mm_s.require("fast_speed"),
             body_spec.linear_deceleration_mm_s2,
         )
+
+
+def _preferred_clearance_mm(profile: RobotProfile, body_spec: RobotBodySpec) -> float:
+    # The grid measures from the robot centre. PlanFreeSpace is from the side of the robot.
+    plan_free_space_mm = profile.plan_free_space_mm.require("plan_free_space")
+    return body_spec.footprint_width_mm / 2 + plan_free_space_mm

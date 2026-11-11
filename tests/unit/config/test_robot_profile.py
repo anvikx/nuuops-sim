@@ -161,6 +161,7 @@ def test_map_entries_take_the_value_under_their_own_parent() -> None:
     assert profile.docking_linear_velocity_mm_s.value == 100
     assert profile.replan_attempt_limit.require("replan_attempt_limit") == 2
     assert profile.slow_down_localization_score_threshold.value == 0.6
+    assert profile.plan_free_space_mm.value == 1000
 
 
 def test_footprint_length_is_front_plus_rear_length_of_the_map() -> None:

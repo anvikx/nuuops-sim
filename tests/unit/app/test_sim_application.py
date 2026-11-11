@@ -1,5 +1,6 @@
 import asyncio
 import json
+import math
 import threading
 from dataclasses import replace
 from pathlib import Path
@@ -15,6 +16,7 @@ from nuuops_sim.app.sim_application import SimApplication
 from nuuops_sim.app.sim_options import SimOptions
 from nuuops_sim.engine import IRSimEngine, PlacementKind, RenderMode
 from nuuops_sim.engine.placement_buttons import BUTTON_LABELS
+from nuuops_sim.importer import AriaMapImporter
 from nuuops_sim.log.run_log_writer import RunLogWriter
 from nuuops_sim.model import ObstaclePose
 from nuuops_sim.protocol.mqtt_connection import MqttConnection
@@ -217,7 +219,8 @@ def test_obstacles_block_path_passes_in_free_run(root_dir: Path) -> None:
 def test_reroute_around_box_drives_beside_the_box(root_dir: Path) -> None:
     run_log = root_dir / "reroute.jsonl"
     # The box in reroute-around-box.yaml: 600 mm square at (6157, -600).
-    box_east_edge_x_mm, box_south_y_mm, box_north_y_mm = 6457.0, -900.0, -300.0
+    box_west_edge_x_mm, box_east_edge_x_mm = 5857.0, 6457.0
+    box_south_y_mm, box_north_y_mm = -900.0, -300.0
     robot_half_width_mm = 250.0
 
     result = _run(_options(root_dir, "reroute-around-box", run_log))
@@ -225,8 +228,44 @@ def test_reroute_around_box_drives_beside_the_box(root_dir: Path) -> None:
     records = [json.loads(line) for line in run_log.read_text().splitlines()]
     poses = [record["payload"] for record in records if record["type"] == "tick"]
     beside_box = [pose for pose in poses if box_south_y_mm < pose["y_mm"] < box_north_y_mm]
+    # Either side is a correct detour. IR-SIM lets the body pass through the box, so only
+    # the poses show that the robot drove round it.
+    through_box = [
+        pose
+        for pose in beside_box
+        if box_west_edge_x_mm - robot_half_width_mm
+        < pose["x_mm"]
+        < box_east_edge_x_mm + robot_half_width_mm
+    ]
     assert result.exit_code() == 0
-    assert min(pose["x_mm"] for pose in beside_box) > box_east_edge_x_mm + robot_half_width_mm
+    assert beside_box
+    assert not through_box
+
+
+def test_goto_keeps_the_body_out_of_forbidden_areas(root_dir: Path) -> None:
+    # Before the fix the body went 129 mm into Forbidden Area9 on this drive.
+    run_log = root_dir / "forbidden.jsonl"
+    # The circumscribed radius of the 696 x 500 mm LD-90 footprint: any heading fits in it.
+    body_radius_mm = math.hypot(696.0, 500.0) / 2
+    rim_angles_rad = [math.tau * step / 16 for step in range(16)]
+    areas = AriaMapImporter().load(REPO / "maps" / "robomo.map").forbidden_areas
+
+    result = _run(_options(root_dir, "goto-past-forbidden-area", run_log))
+
+    records = [json.loads(line) for line in run_log.read_text().splitlines()]
+    poses = [record["payload"] for record in records if record["type"] == "tick"]
+    rim_points_mm = [
+        (
+            pose["x_mm"] + body_radius_mm * math.cos(angle_rad),
+            pose["y_mm"] + body_radius_mm * math.sin(angle_rad),
+        )
+        for pose in poses
+        for angle_rad in rim_angles_rad
+    ]
+    assert result.exit_code() == 0
+    assert not [
+        point_mm for point_mm in rim_points_mm for area in areas if area.contains(*point_mm)
+    ]
 
 
 @pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")

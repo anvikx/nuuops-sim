@@ -13,31 +13,39 @@ class ObstacleRasterizer:
     def __init__(self, frame: GridFrame) -> None:
         self._frame = frame
 
-    def obstacles(self, world: WorldModel, inflation_radius_mm: float) -> NDArray[np.bool_]:
-        mask = np.zeros((self._frame.row_count, self._frame.column_count), dtype=np.bool_)
+    def occupied(self, world: WorldModel) -> NDArray[np.bool_]:
+        """Cells under walls, map points and forbidden areas. Not inflated."""
+        mask = self._empty_mask()
         self._mark_walls(mask, world.line_segments_mm)
         self._mark_points(mask, world.points_mm)
-        return self._inflate(mask, inflation_radius_mm)
+        for area in world.forbidden_areas:
+            self._mark_area(mask, area)
+        return mask
+
+    def clearance_mm(self, occupied: NDArray[np.bool_]) -> NDArray[np.float64]:
+        """Distance from each cell centre to the nearest occupied cell centre, inf when none."""
+        # The transform of a mask with no occupied cell is not defined: scipy gives finite
+        # garbage.
+        if not occupied.any():
+            return np.full(occupied.shape, np.inf)
+        # Euclidean distance (not a square kernel) so diagonal walls get the same margin.
+        distance_cells = np.asarray(ndimage.distance_transform_edt(~occupied), dtype=np.float64)
+        return distance_cells * self._frame.cell_size_mm
 
     def points(
         self, points_mm: NDArray[np.float64], inflation_radius_mm: float
     ) -> NDArray[np.bool_]:
         """Inflated mask of loose points, such as laser hits. Points off the frame are dropped."""
-        mask = np.zeros((self._frame.row_count, self._frame.column_count), dtype=np.bool_)
+        mask = self._empty_mask()
         for x_mm, y_mm in points_mm:
             row_index, column_index = self._frame.to_cell(x_mm, y_mm)
             # Dropped, not clipped: a negative index would wrap to the far edge of the array.
             if self._frame.contains_cell(row_index, column_index):
                 mask[row_index, column_index] = True
-        if not mask.any():
-            return mask
-        return self._inflate(mask, inflation_radius_mm)
+        return np.asarray(self.clearance_mm(mask) <= inflation_radius_mm, dtype=np.bool_)
 
-    def forbidden(self, areas: tuple[ForbiddenArea, ...]) -> NDArray[np.bool_]:
-        mask = np.zeros((self._frame.row_count, self._frame.column_count), dtype=np.bool_)
-        for area in areas:
-            self._mark_area(mask, area)
-        return mask
+    def _empty_mask(self) -> NDArray[np.bool_]:
+        return np.zeros((self._frame.row_count, self._frame.column_count), dtype=np.bool_)
 
     def _mark_walls(self, mask: NDArray[np.bool_], segments_mm: NDArray[np.float64]) -> None:
         # skimage line covers every cell the segment crosses in 8 connectivity, so no gaps.
@@ -51,13 +59,6 @@ class ObstacleRasterizer:
         for x_mm, y_mm in points_mm:
             row_index, column_index = self._frame.to_cell(x_mm, y_mm)
             mask[row_index, column_index] = True
-
-    def _inflate(self, mask: NDArray[np.bool_], inflation_radius_mm: float) -> NDArray[np.bool_]:
-        # Euclidean distance (not a square kernel) so diagonal walls get the same margin.
-        distance_cells = np.asarray(ndimage.distance_transform_edt(~mask), dtype=np.float64)
-        return np.asarray(
-            distance_cells * self._frame.cell_size_mm <= inflation_radius_mm, dtype=np.bool_
-        )
 
     def _mark_area(self, mask: NDArray[np.bool_], area: ForbiddenArea) -> None:
         corners_x_mm = [corner[0] for corner in area.corners_mm]
