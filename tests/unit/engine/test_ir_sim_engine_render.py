@@ -6,17 +6,28 @@ from engine_helpers import CENTRE_LASER, make_body, make_world
 from matplotlib import pyplot
 from matplotlib.backend_bases import CloseEvent, KeyEvent, LocationEvent
 from matplotlib.collections import PathCollection
-from matplotlib.patches import Polygon
+from matplotlib.patches import Circle, Polygon
 
 from nuuops_sim.engine import IRSimEngine, IRSimSceneBuilder, KeyboardDriveInput, RenderMode
 from nuuops_sim.engine.ir_sim_scene_builder import PLANNED_PATH_LABEL, STEP_TIME_S
-from nuuops_sim.model import Dock, ForbiddenArea, Goal, ManualDriveRequest, Pose, Twist, WorldModel
+from nuuops_sim.model import (
+    CircleShape,
+    Dock,
+    ForbiddenArea,
+    Goal,
+    ManualDriveRequest,
+    ObstaclePose,
+    Pose,
+    Twist,
+    WorldModel,
+)
 
 START = Pose(0.0, 0.0, 0.0)
 CURVE = Twist(linear_mm_s=400.0, angular_deg_s=20.0)
 STEP_COUNT = 20
 IRSIM_KEYBOARD_CLOSE = "irsim.gui.keyboard_control.KeyboardControl.close"
 L_SHAPED_PATH_MM = ((0.0, 0.0), (1000.0, 0.0), (1000.0, 1000.0))
+PERSON_RADIUS_MM = 250.0
 
 
 @pytest.fixture(autouse=True)
@@ -147,6 +158,38 @@ def test_window_draws_the_planned_path() -> None:
     engine.show_planned_path(())
 
     assert len(path_line.get_xydata()) == 0
+
+
+def _person_at(x_mm: float) -> ObstaclePose:
+    return ObstaclePose("person_1", x_mm, 1000.0, 0.0, CircleShape(PERSON_RADIUS_MM))
+
+
+def _person_circle_centre() -> tuple[float, float]:
+    axes = pyplot.gca()
+    (circle,) = [
+        patch
+        for patch in axes.patches
+        if isinstance(patch, Circle) and patch.get_radius() == PERSON_RADIUS_MM / 1000
+    ]
+    # IR-SIM draws the circle once and moves it with a patch transform, so read the centre
+    # through that transform, in map metres.
+    centre_px = circle.get_transform().transform(circle.get_center())
+    x_m, y_m = axes.transData.inverted().transform(centre_px)
+    return float(x_m), float(y_m)
+
+
+@pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
+def test_window_redraws_a_moved_obstacle() -> None:
+    # The obstacles move by pose each tick, so the window must draw each new pose.
+    engine = IRSimEngine(IRSimSceneBuilder(RenderMode.WINDOW))
+    engine.reset(make_world(), make_body(CENTRE_LASER), START)
+    engine.set_obstacle_poses([_person_at(1000.0)])
+    engine.step(STEP_TIME_S)
+
+    engine.set_obstacle_poses([_person_at(2000.0)])
+    engine.step(STEP_TIME_S)
+
+    assert _person_circle_centre() == pytest.approx((2.0, 1.0))
 
 
 def test_headless_ignores_the_planned_path() -> None:

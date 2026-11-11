@@ -29,7 +29,14 @@ class ObstacleTeleporter:
             # IR-SIM cannot change a shape, so a changed shape means a new object.
             self._remove(obstacle_id)
             self._create(obstacle)
-        self._obstacle_by_id[obstacle_id].set_state(_state_m_rad(obstacle))
+        irsim_obstacle = self._obstacle_by_id[obstacle_id]
+        irsim_obstacle.set_state(_state_m_rad(obstacle))
+        # IR-SIM marks an object without kinematics as static, and its render redraws no
+        # static object. So the window kept each obstacle at its first pose. Redraw it here,
+        # as add_object does for a new object. render(mode="all") is public but redraws
+        # every wall each tick. Re-check on every ir-sim upgrade.
+        if not self._irsim_environment.headless:
+            irsim_obstacle._step_plot()  # noqa: SLF001
 
     def _create(self, obstacle: ObstaclePose) -> None:
         irsim_obstacle = self._irsim_environment.create_obstacle(
