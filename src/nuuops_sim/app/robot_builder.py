@@ -1,5 +1,3 @@
-import math
-
 from nuuops_sim.app.planned_path_view import PlannedPathView
 from nuuops_sim.app.robot_parts import RobotParts
 from nuuops_sim.config import RobotProfile
@@ -29,7 +27,6 @@ from nuuops_sim.service import (
     rules_from_profile,
 )
 
-HALF = 0.5
 # Neither value is in the map or the profile, so they are assumed (see AGENTS.md on sources).
 ASSUMED_LASER_RANGE_NOISE_STD_MM = 10.0
 ASSUMED_LASER_DROPOUT_RATIO = 0.0
@@ -127,7 +124,7 @@ class RobotBuilder:
         laser_names = tuple(laser.name for laser in body_spec.lasers)
         planner = NavigationPlanner(
             world,
-            GlobalPlanner(OccupancyGrid(world, self._inflation_radius_mm(body_spec))),
+            GlobalPlanner(OccupancyGrid(world, body_spec.circumscribed_radius_mm)),
             LaserHitMapper(sensors, body_spec.lasers),
         )
         return NavigationController(
@@ -150,7 +147,3 @@ class RobotBuilder:
             profile.fast_speed_mm_s.require("fast_speed"),
             body_spec.linear_deceleration_mm_s2,
         )
-
-    def _inflation_radius_mm(self, body_spec: RobotBodySpec) -> float:
-        # Circumscribed radius, so the robot fits at any heading (see OccupancyGrid).
-        return HALF * math.hypot(body_spec.footprint_length_mm, body_spec.footprint_width_mm)

@@ -12,8 +12,12 @@ class ProgressTimer:
         return self._stalled_s >= self._timeout_s
 
     def restart(self, remaining_mm: float) -> None:
-        self._best_remaining_mm = remaining_mm
+        self.rebase(remaining_mm)
         self._stalled_s = 0.0
+
+    def rebase(self, remaining_mm: float) -> None:
+        """Measure progress on a new path, but keep the time stalled so far."""
+        self._best_remaining_mm = remaining_mm
 
     def advance(self, dt_s: float, remaining_mm: float) -> None:
         # The best value moves only by a full margin. Jitter of the pose estimate and a creep

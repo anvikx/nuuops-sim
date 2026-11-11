@@ -4,7 +4,7 @@ import numpy as np
 
 from nuuops_sim.engine import IRSimEngine
 from nuuops_sim.importer import AriaMapImporter
-from nuuops_sim.model import LaserSpec, ObstaclePose, Pose, RobotBodySpec, WorldModel
+from nuuops_sim.model import CircleShape, LaserSpec, ObstaclePose, Pose, RobotBodySpec, WorldModel
 from nuuops_sim.runtime.seed_source import SeedSource
 from nuuops_sim.service import LaserNoiseModel, LaserSensor
 
@@ -90,5 +90,6 @@ def person_ahead(pose: Pose, distance_mm: float, angle_deg: float, radius_mm: fl
         "person",
         pose.x_mm + distance_mm * float(np.cos(angle_rad)),
         pose.y_mm + distance_mm * float(np.sin(angle_rad)),
-        radius_mm,
+        0.0,
+        CircleShape(radius_mm),
     )

@@ -1,0 +1,18 @@
+# A box stands on the static path from the dock approach to Stage. The robot stops in front
+# of it, plans around the laser hits after the reroute delay, and arrives on the other side.
+name: reroute-around-box
+seed: 1
+map_name: robomo
+robot_profile_name: ld90-nuusku
+start_pose: {x_mm: 5892, y_mm: -2549, heading_deg: 88.013863}  # goal "Infront Of Dock"
+obstacles:
+  - at_s: 0
+    body: {type: box, id: box-1, pose: {x_mm: 6157, y_mm: -600, heading_deg: 0}, length_mm: 600, width_mm: 600}
+faults: []
+commands:
+  - {at_s: 0, line: "goto Stage"}
+checks:
+  - type: arcl_lines_in_order
+    lines: ["Going to Stage", "Arrived at Stage"]
+    # About 13 s with the reroute. A wait for SecsToFail (15 s) would not fit.
+    within_s: 20

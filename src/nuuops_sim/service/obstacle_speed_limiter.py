@@ -43,6 +43,16 @@ class ObstacleSpeedLimiter:
             return NO_LIMIT_MM_S
         return self._stopping.max_speed_mm_s(nearest_obstacle_mm)
 
+    def is_blocked(self, bearing_deg: float) -> bool:
+        """A seen hit is too close to move toward bearing_deg. False before the first scan."""
+        try:
+            nearest_obstacle_mm = self._nearest_obstacle_mm(bearing_deg)
+        except RuntimeError:
+            return False
+        if nearest_obstacle_mm is None:
+            return False
+        return nearest_obstacle_mm <= self._stopping.stopping_distance_mm(0.0)
+
     def _nearest_obstacle_mm(self, bearing_deg: float) -> float | None:
         gaps_mm = [
             gap_mm

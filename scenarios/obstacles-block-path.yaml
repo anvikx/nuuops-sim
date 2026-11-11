@@ -1,0 +1,29 @@
+# A box stands in the corridor in front of the robot and is taken away at 8 s. At 7 s a cart
+# crosses the corridor further on and parks south of the robot path. In the seed 4 run the robot
+# stops at the box, slows while the cart crosses in front of it, then arrives at Lab Entrance.
+# Not checked: that the robot stopped or slowed. Scripted runs have only an arcl_lines_in_order
+# check.
+name: obstacles-block-path
+seed: 4
+map_name: robomo
+robot_profile_name: ld90-nuusku
+start_pose: {x_mm: 10320, y_mm: 4273, heading_deg: 0}  # goal "HallwayMid"
+obstacles:
+  - at_s: 0
+    until_s: 8
+    body: {type: box, id: box-1, pose: {x_mm: 11300, y_mm: 4300, heading_deg: 90}, length_mm: 1200, width_mm: 400}
+  - at_s: 7
+    body:
+      type: cart
+      id: cart-1
+      path: [{x_mm: 12600, y_mm: 5300}, {x_mm: 12600, y_mm: 3300}]
+      speed_mm_s: 300
+      length_mm: 600
+      width_mm: 400
+faults: []
+commands:
+  - {at_s: 0, line: "goto Lab Entrance"}
+checks:
+  - type: arcl_lines_in_order
+    lines: ["Going to Lab Entrance", "Arrived at Lab Entrance"]
+    within_s: 90

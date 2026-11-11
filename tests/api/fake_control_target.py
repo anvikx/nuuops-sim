@@ -1,9 +1,14 @@
 from nuuops_sim.api import LogPage, RunStatus
 from nuuops_sim.config import FaultBody
+from nuuops_sim.model import DuplicateObstacleError, ObstaclePlan, PersonPlan, UnknownObstacleError
+from nuuops_sim.port import ObstacleTarget
 
 
-class FakeControlTarget:
+class FakeControlTarget(ObstacleTarget):
+    """Both targets of the router in one fake, so a test reads every call in one place."""
+
     def __init__(self) -> None:
+        self.obstacles: dict[str, ObstaclePlan] = {}
         self.is_paused = False
         self.calls: list[str] = []
         self.faults: list[FaultBody] = []
@@ -35,3 +40,16 @@ class FakeControlTarget:
     def read_log(self, after_line: int, max_records: int) -> LogPage:
         self.log_requests.append((after_line, max_records))
         return LogPage(({"type": "tick"},), after_line + 1)
+
+    def add(self, plan: ObstaclePlan) -> None:
+        obstacle_id = plan.person_id if isinstance(plan, PersonPlan) else plan.obstacle_id
+        if obstacle_id in self.obstacles:
+            raise DuplicateObstacleError(obstacle_id)
+        self.obstacles[obstacle_id] = plan
+
+    def plan_of(self, obstacle_id: str) -> ObstaclePlan | None:
+        return self.obstacles.get(obstacle_id)
+
+    def remove(self, obstacle_id: str) -> None:
+        if self.obstacles.pop(obstacle_id, None) is None:
+            raise UnknownObstacleError(obstacle_id)

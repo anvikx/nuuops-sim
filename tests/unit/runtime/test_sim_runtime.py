@@ -40,7 +40,7 @@ class Rig:
         names = (
             "executor",
             "manual_driver",
-            "people",
+            "obstacles",
             "navigation",
             "body",
             "engine",
@@ -51,7 +51,7 @@ class Rig:
         for name, mock in self.mocks.items():
             self.calls.attach_mock(mock, name)
         self.mocks["engine"].true_pose.return_value = Pose(1.0, 2.0, 3.0)
-        self.mocks["people"].obstacle_poses.return_value = ()
+        self.mocks["obstacles"].obstacle_poses.return_value = ()
         self.battery = MagicMock()
         self.calls.attach_mock(self.battery, "battery")
         self.scenario = MagicMock()
@@ -89,8 +89,8 @@ def test_one_tick_runs_steps_in_fixed_order(tmp_path: Path):
         "executor.execute",
         # After the commands, so a goto in this tick takes control from held keys.
         "manual_driver.step",
-        "people.step",
-        "people.obstacle_poses",
+        "obstacles.step",
+        "obstacles.obstacle_poses",
         "engine.set_obstacle_poses",
         "navigation.step",
         "body.step",

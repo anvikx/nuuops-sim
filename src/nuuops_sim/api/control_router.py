@@ -8,11 +8,15 @@ from nuuops_sim.api.control_target import ControlTarget
 from nuuops_sim.api.http_request import HttpRequest
 from nuuops_sim.api.http_response import HttpResponse
 from nuuops_sim.api.run_status import RunStatus
-from nuuops_sim.config import FaultBody
+from nuuops_sim.config import FaultBody, ObstacleBody
+from nuuops_sim.model import DuplicateObstacleError, UnknownObstacleError
+from nuuops_sim.port import ObstacleTarget
 
 LOG_PAGE_MAX_RECORDS = 200
 _AFTER_LINE_PARAMETER = "after_line"
+_OBSTACLE_ID_PARAMETER = "id"
 _FAULT_BODY_ADAPTER: TypeAdapter[FaultBody] = TypeAdapter(FaultBody)
+_OBSTACLE_BODY_ADAPTER: TypeAdapter[ObstacleBody] = TypeAdapter(ObstacleBody)
 
 Handler = Callable[[HttpRequest], HttpResponse]
 
@@ -26,8 +30,9 @@ class ControlRouter:
     network, so the server owns every socket concern.
     """
 
-    def __init__(self, target: ControlTarget) -> None:
+    def __init__(self, target: ControlTarget, obstacles: ObstacleTarget) -> None:
         self._target = target
+        self._obstacles = obstacles
         self._routes: dict[str, dict[str, Handler]] = {
             "/status": {"GET": self._status},
             "/pause": {"POST": self._pause},
@@ -35,6 +40,7 @@ class ControlRouter:
             "/step": {"POST": self._step},
             "/stop": {"POST": self._stop},
             "/faults": {"POST": self._inject_fault},
+            "/obstacles": {"POST": self._add_obstacle, "DELETE": self._remove_obstacle},
             "/log": {"GET": self._log},
         }
 
@@ -74,20 +80,35 @@ class ControlRouter:
         return self._status_response(HTTPStatus.OK)
 
     def _inject_fault(self, request: HttpRequest) -> HttpResponse:
-        try:
-            document = json.loads(request.body)
-        except ValueError:
-            return error_response(HTTPStatus.BAD_REQUEST, "body is not valid JSON")
-        try:
-            body = _FAULT_BODY_ADAPTER.validate_python(document)
-        except ValidationError as error:
-            details = error.errors(include_url=False, include_context=False, include_input=False)
-            return HttpResponse(
-                HTTPStatus.UNPROCESSABLE_ENTITY,
-                {"error": "invalid fault", "details": details},
-            )
+        body = _parse_body(request, _FAULT_BODY_ADAPTER, "invalid fault")
+        if isinstance(body, HttpResponse):
+            return body
         self._target.queue_fault(body)
         return HttpResponse(HTTPStatus.ACCEPTED, {"queued": body.type})
+
+    def _add_obstacle(self, request: HttpRequest) -> HttpResponse:
+        body = _parse_body(request, _OBSTACLE_BODY_ADAPTER, "invalid obstacle")
+        if isinstance(body, HttpResponse):
+            return body
+        # Added now, not queued like a fault. Handlers run on the tick loop between two
+        # ticks, so the next tick sees the obstacle either way, and the reply can say 409.
+        try:
+            self._obstacles.add(body.to_plan())
+        except DuplicateObstacleError:
+            return error_response(HTTPStatus.CONFLICT, "obstacle id is in use")
+        return HttpResponse(HTTPStatus.CREATED, {"added": body.id, "type": body.type})
+
+    def _remove_obstacle(self, request: HttpRequest) -> HttpResponse:
+        # parse_qs drops an empty value, so "?id=" arrives as no value.
+        values = request.query.get(_OBSTACLE_ID_PARAMETER, [])
+        if len(values) != 1:
+            return error_response(HTTPStatus.BAD_REQUEST, "give one obstacle id as ?id=")
+        obstacle_id = values[0]
+        try:
+            self._obstacles.remove(obstacle_id)
+        except UnknownObstacleError:
+            return error_response(HTTPStatus.NOT_FOUND, "no obstacle with this id")
+        return HttpResponse(HTTPStatus.OK, {"removed": obstacle_id})
 
     def _log(self, request: HttpRequest) -> HttpResponse:
         values = request.query.get(_AFTER_LINE_PARAMETER, ["0"])
@@ -101,6 +122,24 @@ class ControlRouter:
 
     def _status_response(self, status_code: HTTPStatus) -> HttpResponse:
         return HttpResponse(status_code, _status_body(self._target.status()))
+
+
+def _parse_body[T](
+    request: HttpRequest, adapter: TypeAdapter[T], invalid_reason: str
+) -> T | HttpResponse:
+    """The validated body, or the 400 or 422 response that says why it is not valid."""
+    try:
+        document = json.loads(request.body)
+    except ValueError:
+        return error_response(HTTPStatus.BAD_REQUEST, "body is not valid JSON")
+    try:
+        return adapter.validate_python(document)
+    except ValidationError as error:
+        details = error.errors(include_url=False, include_context=False, include_input=False)
+        return HttpResponse(
+            HTTPStatus.UNPROCESSABLE_ENTITY,
+            {"error": invalid_reason, "details": details},
+        )
 
 
 def _status_body(status: RunStatus) -> dict[str, object]:

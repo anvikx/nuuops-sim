@@ -210,6 +210,7 @@ class NavigationController(NavigationPort, NavigationFaultTarget):
         pose = self._pose()
         if run.phase is DrivePhase.FOLLOWING:
             run.timer.advance(dt_s, run.remaining_mm(pose))
+            self._reroute_if_blocked(run, pose, dt_s)
             self._body.command_velocity(self._follower.twist_toward(run.path, pose))
             return
 
@@ -415,6 +416,29 @@ class NavigationController(NavigationPort, NavigationFaultTarget):
             return
 
         run.replace_path(path, pose)
+
+    def _reroute_if_blocked(self, run: DriveRun, pose: Pose, dt_s: float) -> None:
+        """Plan around the laser hits when the path stays blocked for the reroute delay.
+
+        A reroute uses no replan attempt and keeps the stalled time. SecsToFail and
+        NumTimesToReplan still decide when a robot that stays blocked gives up.
+        """
+        if not self._follower.is_blocked(run.path, pose):
+            run.blocked_s = 0.0
+            return
+
+        run.blocked_s += dt_s
+        if run.blocked_s + TIME_TOLERANCE_S < self._rules.reroute_delay_s:
+            return
+
+        run.blocked_s = 0.0
+        try:
+            path = self._planner.replan(pose, run.target)
+        except NoPathError:
+            # Sealed by what the lasers see: keep the path, the progress timer decides.
+            return
+
+        run.reroute(path, pose)
 
     def _judge_aligning(self, run: DriveRun, pose: Pose) -> None:
         error_deg = self._aligner.error_deg(pose.heading_deg, run.target.heading_deg)

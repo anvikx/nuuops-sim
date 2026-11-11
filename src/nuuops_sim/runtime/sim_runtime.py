@@ -80,8 +80,8 @@ class SimRuntime:
         if parts.manual_driver is not None:
             parts.manual_driver.step()
 
-        parts.people.step(dt_s)
-        parts.engine.set_obstacle_poses(parts.people.obstacle_poses())
+        parts.obstacles.step(dt_s)
+        parts.engine.set_obstacle_poses(parts.obstacles.obstacle_poses())
         parts.navigation.step(dt_s)
         parts.body.step(dt_s)
         parts.engine.step(dt_s)

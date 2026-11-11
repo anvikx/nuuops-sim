@@ -14,12 +14,21 @@ from engine_helpers import (
 
 from nuuops_sim.engine import IRSimEngine
 from nuuops_sim.importer import AriaMapImporter
-from nuuops_sim.model import ObstaclePose, Pose, Twist
+from nuuops_sim.model import CircleShape, ObstaclePose, Pose, RectangleShape, Twist
 
 TICK_S = 0.1
 ROBOMO_MAP = Path(__file__).parents[3] / "maps" / "robomo.map"
 MAX_MAP_BUILD_S = 5.0
 RANGE_TOLERANCE_MM = 5.0
+BOX = RectangleShape(length_mm=1000.0, width_mm=400.0)
+
+
+def circle_at(x_mm: float, radius_mm: float) -> ObstaclePose:
+    return ObstaclePose("person_1", x_mm, 0.0, 0.0, CircleShape(radius_mm))
+
+
+def box_at(x_mm: float, heading_deg: float) -> ObstaclePose:
+    return ObstaclePose("box_1", x_mm, 0.0, heading_deg, BOX)
 
 
 def scan(engine: IRSimEngine, laser=CENTRE_LASER):
@@ -34,9 +43,9 @@ def test_a_beam_that_hits_nothing_reads_max_range(engine):
 
 
 def test_obstacle_teleports_between_calls(engine):
-    engine.set_obstacle_poses([ObstaclePose("person_1", 2000.0, 0.0, 300.0)])
+    engine.set_obstacle_poses([circle_at(2000.0, 300.0)])
     scan(engine)
-    engine.set_obstacle_poses([ObstaclePose("person_1", 3000.0, 0.0, 300.0)])
+    engine.set_obstacle_poses([circle_at(3000.0, 300.0)])
 
     ranges_mm = scan(engine)
 
@@ -45,13 +54,48 @@ def test_obstacle_teleports_between_calls(engine):
 
 
 def test_obstacle_with_a_new_radius_is_rebuilt(engine):
-    engine.set_obstacle_poses([ObstaclePose("person_1", 2000.0, 0.0, 300.0)])
+    engine.set_obstacle_poses([circle_at(2000.0, 300.0)])
     scan(engine)
-    engine.set_obstacle_poses([ObstaclePose("person_1", 2000.0, 0.0, 500.0)])
+    engine.set_obstacle_poses([circle_at(2000.0, 500.0)])
 
     ranges_mm = scan(engine)
 
     expected_mm = 2000.0 - 500.0 - CENTRE_LASER.mount_x_mm
+    assert ranges_mm[CENTRE_BEAM_INDEX] == pytest.approx(expected_mm, abs=RANGE_TOLERANCE_MM)
+
+
+@pytest.mark.parametrize(
+    ("heading_deg", "half_depth_mm"),
+    [(0.0, BOX.length_mm / 2), (90.0, BOX.width_mm / 2)],
+)
+def test_box_length_lies_along_its_heading(engine, heading_deg, half_depth_mm):
+    engine.set_obstacle_poses([box_at(2000.0, heading_deg)])
+
+    ranges_mm = scan(engine)
+
+    expected_mm = 2000.0 - half_depth_mm - CENTRE_LASER.mount_x_mm
+    assert ranges_mm[CENTRE_BEAM_INDEX] == pytest.approx(expected_mm, abs=RANGE_TOLERANCE_MM)
+
+
+def test_obstacle_that_changes_shape_is_rebuilt(engine):
+    engine.set_obstacle_poses([ObstaclePose("o", 2000.0, 0.0, 0.0, CircleShape(300.0))])
+    scan(engine)
+    engine.set_obstacle_poses([ObstaclePose("o", 2000.0, 0.0, 0.0, BOX)])
+
+    ranges_mm = scan(engine)
+
+    expected_mm = 2000.0 - BOX.length_mm / 2 - CENTRE_LASER.mount_x_mm
+    assert ranges_mm[CENTRE_BEAM_INDEX] == pytest.approx(expected_mm, abs=RANGE_TOLERANCE_MM)
+
+
+def test_removed_obstacle_stops_blocking_the_beam(engine):
+    engine.set_obstacle_poses([box_at(2000.0, 0.0)])
+    scan(engine)
+    engine.set_obstacle_poses([])
+
+    ranges_mm = scan(engine)
+
+    expected_mm = WALL_X_MM - CENTRE_LASER.mount_x_mm
     assert ranges_mm[CENTRE_BEAM_INDEX] == pytest.approx(expected_mm, abs=RANGE_TOLERANCE_MM)
 
 

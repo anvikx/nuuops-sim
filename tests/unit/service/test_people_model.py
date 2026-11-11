@@ -1,8 +1,9 @@
 import numpy as np
 import pytest
 
+from nuuops_sim.model import CircleShape, PersonPlan, UnknownObstacleError
 from nuuops_sim.runtime.seed_source import SeedSource
-from nuuops_sim.service import PeopleModel, PersonPlan
+from nuuops_sim.service import PeopleModel
 
 DT_S = 0.1
 RADIUS_MM = 200.0
@@ -89,8 +90,8 @@ def test_obstacle_poses_match_people():
     model = build([WALKER, OTHER])
     run(model, 5)
     obstacles = model.obstacle_poses()
-    assert [(o.obstacle_id, o.x_mm, o.y_mm, o.radius_mm) for o in obstacles] == [
-        (p.person_id, p.x_mm, p.y_mm, p.radius_mm) for p in model.people()
+    assert [(o.obstacle_id, o.x_mm, o.y_mm, o.shape) for o in obstacles] == [
+        (p.person_id, p.x_mm, p.y_mm, CircleShape(p.radius_mm)) for p in model.people()
     ]
 
 
@@ -127,3 +128,69 @@ def test_wall_of_one_sample_is_not_lost():
     model = build([WALKER], walls=wall_mm)
     lines = model._crowd.get_obstacles()
     assert len(lines[0]) >= 2
+
+
+def test_added_person_starts_at_plan_start_and_walks_to_goal():
+    model = build([WALKER])
+    run(model, 5)
+
+    model.add(OTHER)
+    added = model.people()[1]
+    assert (added.person_id, added.x_mm, added.y_mm) == ("other", 1000.0, 6000.0)
+
+    after = run(model, 30)[1]
+    assert after.x_mm > OTHER.start_x_mm + 2000.0
+
+
+def test_person_added_to_an_empty_crowd_walks():
+    model = build([])
+
+    model.add(WALKER)
+
+    assert run(model, 10)[0].x_mm > WALKER.start_x_mm
+
+
+def test_removed_person_leaves_the_others_where_they_are():
+    model = build([WALKER, OTHER])
+    run(model, 5)
+    other_before = model.people()[1]
+
+    model.remove("walker")
+
+    assert model.people() == (other_before,)
+    assert model.plan_of("walker") is None
+    # Each row keeps its own speed cap, so the crowd still steps after the rows shift.
+    assert run(model, 5)[0].x_mm > other_before.x_mm
+
+
+def test_group_still_walks_after_a_person_before_it_leaves():
+    # Group members are row indices. Without new indices the pair would point past the end.
+    pair = [
+        PersonPlan("a", 1000.0, 1000.0, 9000.0, 1000.0, group_id="pair"),
+        PersonPlan("b", 1000.0, 2000.0, 9000.0, 2000.0, group_id="pair"),
+    ]
+    model = build([OTHER, *pair])
+
+    model.remove("other")
+
+    assert [person.person_id for person in run(model, 5)] == ["a", "b"]
+
+
+def test_removing_an_unknown_person_fails():
+    with pytest.raises(UnknownObstacleError):
+        build([WALKER]).remove("nobody")
+
+
+def test_added_walls_push_person_away_and_can_be_taken_back():
+    wall = np.array([[0.0, 2300.0, 10000.0, 2300.0]])
+    free = run(build([WALKER]), 20)[0]
+    walled_model = build([WALKER])
+
+    walled_model.set_added_walls(wall)
+    walled = run(walled_model, 20)[0]
+    cleared_model = build([WALKER])
+    cleared_model.set_added_walls(wall)
+    cleared_model.set_added_walls(NO_WALLS)
+
+    assert walled.y_mm < free.y_mm
+    assert run(cleared_model, 20)[0] == free

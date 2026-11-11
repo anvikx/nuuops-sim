@@ -1,4 +1,5 @@
 import asyncio
+import json
 import threading
 from dataclasses import replace
 from pathlib import Path
@@ -199,6 +200,28 @@ def test_people_cross_path_passes_in_free_run(root_dir: Path) -> None:
     result = _run(_options(root_dir, "people-cross-path"))
 
     assert result.exit_code() == 0
+
+
+def test_obstacles_block_path_passes_in_free_run(root_dir: Path) -> None:
+    # The robot arrives only if the scheduler removes the box at until_s.
+    result = _run(_options(root_dir, "obstacles-block-path"))
+
+    assert result.exit_code() == 0
+
+
+def test_reroute_around_box_drives_beside_the_box(root_dir: Path) -> None:
+    run_log = root_dir / "reroute.jsonl"
+    # The box in reroute-around-box.yaml: 600 mm square at (6157, -600).
+    box_east_edge_x_mm, box_south_y_mm, box_north_y_mm = 6457.0, -900.0, -300.0
+    robot_half_width_mm = 250.0
+
+    result = _run(_options(root_dir, "reroute-around-box", run_log))
+
+    records = [json.loads(line) for line in run_log.read_text().splitlines()]
+    poses = [record["payload"] for record in records if record["type"] == "tick"]
+    beside_box = [pose for pose in poses if box_south_y_mm < pose["y_mm"] < box_north_y_mm]
+    assert result.exit_code() == 0
+    assert min(pose["x_mm"] for pose in beside_box) > box_east_edge_x_mm + robot_half_width_mm
 
 
 @pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")

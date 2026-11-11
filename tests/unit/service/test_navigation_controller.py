@@ -39,6 +39,9 @@ SPEC = RobotBodySpec(
     696.0, 500.0, 500.0, 210.0, 140.0, 250.0, 270.0, 300.0, 150.0, 1300.0, (LASER,)
 )
 TRAVEL_LIMIT_S = 60.0
+# Start to Far on a clear corridor takes 20 s. A wait for SecsToFail adds 15 s more.
+CLEAR_DRIVE_TO_FAR_S = 20.0
+DETOUR_ALLOWANCE_S = 8.0
 # 9 m at 500 mm/s is 18 s plus ramps and the final turn: 40 s leaves room, a stall does not fit.
 LONG_DRIVE_LIMIT_S = 40.0
 
@@ -236,11 +239,43 @@ def test_sealed_path_replans_then_fails_after_the_retry_budget() -> None:
 
     failure = rig.listener.events[-1]
     assert failure == FailedGoingTo(failure.stamp_us, "Far", "no progress")
-    assert len(replans) == RULES.replan_attempt_limit
+    # Each blocked second tries a reroute as well, and none of them may reset the budget.
+    assert len(replans) > RULES.replan_attempt_limit
     # (limit + 1) timer periods is the floor. The drive toward the wall comes on top.
     floor_s = (RULES.replan_attempt_limit + 1) * RULES.seconds_to_fail_s
     assert floor_s <= rig.elapsed_s <= floor_s + 15.0
     assert rig.controller.activity is RobotActivity.FAILED
+
+
+def box_mm(centre_x_mm: float, centre_y_mm: float, half_side_mm: float) -> np.ndarray:
+    """A square box the static map does not hold."""
+    low_x, high_x = centre_x_mm - half_side_mm, centre_x_mm + half_side_mm
+    low_y, high_y = centre_y_mm - half_side_mm, centre_y_mm + half_side_mm
+    return np.array(
+        [
+            [low_x, low_y, high_x, low_y],
+            [high_x, low_y, high_x, high_y],
+            [high_x, high_y, low_x, high_y],
+            [low_x, high_y, low_x, low_y],
+        ]
+    )
+
+
+def test_box_on_the_path_is_passed_without_waiting_for_seconds_to_fail() -> None:
+    rig = make_rig(box_mm(6000.0, 0.0, 200.0))
+    passing_ys = []
+
+    rig.controller.go_to_goal("Far")
+    for _ in range(round(LONG_DRIVE_LIMIT_S / TICK_S)):
+        if Arrived in types(rig):
+            break
+        rig.tick()
+        passing_ys.append(abs(rig.engine.true_pose().y_mm))
+
+    assert types(rig) == [GoingTo, Arrived]
+    assert rig.elapsed_s < CLEAR_DRIVE_TO_FAR_S + DETOUR_ALLOWANCE_S
+    # Half the box plus half the robot width: the robot went around, not through.
+    assert max(passing_ys) > 200.0 + SPEC.footprint_width_mm / 2
 
 
 def test_stalled_robot_is_still_stopped_by_the_follower_not_the_wall() -> None:

@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass, fields
 
 from nuuops_sim.model.laser_spec import LaserSpec
@@ -25,3 +26,8 @@ class RobotBodySpec:
             if field.name != "lasers" and value <= 0:
                 msg = f"{field.name} must be positive, got {value}"
                 raise ValueError(msg)
+
+    @property
+    def circumscribed_radius_mm(self) -> float:
+        """Half the footprint diagonal: the robot fits in this circle at any heading."""
+        return math.hypot(self.footprint_length_mm, self.footprint_width_mm) / 2.0

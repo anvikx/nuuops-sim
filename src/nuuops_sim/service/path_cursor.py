@@ -15,7 +15,15 @@ class PathCursor:
         self._arc_at_point_mm = _cumulative_arc_mm(self._points_mm)
 
     def remaining_mm(self, x_mm: float, y_mm: float) -> float:
-        return self._arc_at_point_mm[-1] - self._closest_arc_mm(x_mm, y_mm)
+        """Arc left to the path end, but never less than the straight gap to the end.
+
+        Previously a robot past the end got 0: the follower braked to a halt 100 mm off the goal
+        and the progress timer saw no progress until SecsToFail. On the path the arc is never
+        shorter than the gap, so only an overshoot changes.
+        """
+        arc_left_mm = self._arc_at_point_mm[-1] - self._closest_arc_mm(x_mm, y_mm)
+        end_x_mm, end_y_mm = self._points_mm[-1]
+        return max(arc_left_mm, math.hypot(end_x_mm - x_mm, end_y_mm - y_mm))
 
     def point_ahead_mm(self, x_mm: float, y_mm: float, distance_mm: float) -> tuple[float, float]:
         """Point on the path `distance_mm` past the closest point, clamped to the path end."""

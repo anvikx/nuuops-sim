@@ -9,13 +9,14 @@ from http_client import request, send_raw
 
 from nuuops_sim.api import ControlApi, ControlLimits, ControlRouter
 from nuuops_sim.config import DropNextLinesFault
+from nuuops_sim.model import BoxPlacement, Pose, RectangleShape
 
 
 @asynccontextmanager
 async def _api(
     target: FakeControlTarget, limits: ControlLimits | None = None
 ) -> AsyncIterator[ControlApi]:
-    api = ControlApi("127.0.0.1", 0, ControlRouter(target), limits)
+    api = ControlApi("127.0.0.1", 0, ControlRouter(target, target), limits)
     await api.start()
     try:
         yield api
@@ -119,6 +120,96 @@ def test_fault_body_that_is_not_json_gets_400() -> None:
 
         assert reply.status == 400
         assert target.faults == []
+
+    _run(case)
+
+
+BOX_BODY = {
+    "type": "box",
+    "id": "box-1",
+    "pose": {"x_mm": 1000, "y_mm": 2000, "heading_deg": 90},
+    "length_mm": 1200,
+    "width_mm": 800,
+}
+
+
+def test_valid_obstacle_is_added_at_once() -> None:
+    async def case(target: FakeControlTarget, api: ControlApi) -> None:
+        reply = await request(api.bound_port, "POST", "/obstacles", BOX_BODY)
+
+        assert reply.status == 201
+        assert reply.body == {"added": "box-1", "type": "box"}
+        assert target.obstacles == {
+            "box-1": BoxPlacement("box-1", Pose(1000, 2000, 90), RectangleShape(1200, 800))
+        }
+
+    _run(case)
+
+
+def test_obstacle_id_in_use_gets_409_and_keeps_the_first() -> None:
+    async def case(target: FakeControlTarget, api: ControlApi) -> None:
+        await request(api.bound_port, "POST", "/obstacles", BOX_BODY)
+        moved = {**BOX_BODY, "pose": {"x_mm": 0, "y_mm": 0, "heading_deg": 0}}
+
+        reply = await request(api.bound_port, "POST", "/obstacles", moved)
+
+        assert reply.status == 409
+        assert target.obstacles["box-1"].centre == Pose(1000, 2000, 90)
+
+    _run(case)
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        {**BOX_BODY, "type": "forklift"},
+        {**BOX_BODY, "width_mm": 0},
+        # json.loads reads Infinity, and an infinite size breaks the people walls.
+        {**BOX_BODY, "length_mm": float("inf")},
+        {**BOX_BODY, "pose": {"x_mm": float("inf"), "y_mm": 0, "heading_deg": 0}},
+        {
+            "type": "cart",
+            "id": "cart-1",
+            "path": [{"x_mm": 1, "y_mm": 1}, {"x_mm": 1, "y_mm": 1}],
+            "speed_mm_s": 500,
+            "length_mm": 1000,
+            "width_mm": 500,
+        },
+        [],
+    ],
+)
+def test_invalid_obstacle_gets_422_and_is_not_added(document: object) -> None:
+    async def case(target: FakeControlTarget, api: ControlApi) -> None:
+        reply = await request(api.bound_port, "POST", "/obstacles", document)
+
+        assert reply.status == 422
+        assert reply.body["error"] == "invalid obstacle"
+        assert reply.body["details"]
+        assert target.obstacles == {}
+
+    _run(case)
+
+
+def test_delete_removes_the_obstacle_then_gets_404() -> None:
+    async def case(target: FakeControlTarget, api: ControlApi) -> None:
+        await request(api.bound_port, "POST", "/obstacles", BOX_BODY)
+
+        removed = await request(api.bound_port, "DELETE", "/obstacles?id=box-1")
+        again = await request(api.bound_port, "DELETE", "/obstacles?id=box-1")
+
+        assert (removed.status, removed.body) == (200, {"removed": "box-1"})
+        assert again.status == 404
+        assert target.obstacles == {}
+
+    _run(case)
+
+
+@pytest.mark.parametrize("query", ["", "?id=", "?id=a&id=b"])
+def test_delete_without_exactly_one_id_gets_400(query: str) -> None:
+    async def case(_: FakeControlTarget, api: ControlApi) -> None:
+        reply = await request(api.bound_port, "DELETE", f"/obstacles{query}")
+
+        assert reply.status == 400
 
     _run(case)
 
@@ -250,7 +341,7 @@ def test_connections_over_the_limit_get_503() -> None:
 
 def test_stop_is_idempotent_and_frees_the_port() -> None:
     async def main() -> None:
-        api = ControlApi("127.0.0.1", 0, ControlRouter(FakeControlTarget()))
+        api = ControlApi("127.0.0.1", 0, ControlRouter(FakeControlTarget(), FakeControlTarget()))
         await api.start()
         port = api.bound_port
         await api.stop()

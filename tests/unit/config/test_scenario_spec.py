@@ -9,7 +9,7 @@ from nuuops_sim.config import (
     DelayOutputFault,
     ScenarioLoader,
 )
-from nuuops_sim.model import Pose
+from nuuops_sim.model import BoxPlacement, CartPathEnd, CartPlan, PersonPlan, Pose, RectangleShape
 
 SCENARIO_DIR = Path("scenarios")
 MAP_PATH = Path("maps/robomo.map")
@@ -118,4 +118,80 @@ def test_unknown_check_type_is_rejected(tmp_path: Path) -> None:
     path = _mutated(tmp_path, lambda doc: doc["checks"][0].update(type="other"))
 
     with pytest.raises(ConfigLoadError, match="type"):
+        ScenarioLoader().load(path)
+
+
+BOX_BODY = {
+    "type": "box",
+    "id": "box-1",
+    "pose": {"x_mm": 1000, "y_mm": 2000, "heading_deg": 90},
+    "length_mm": 1200,
+    "width_mm": 800,
+}
+PERSON_BODY = {
+    "type": "person",
+    "id": "walker-1",
+    "start": {"x_mm": 0, "y_mm": 0},
+    "goal": {"x_mm": 5000, "y_mm": 0},
+}
+CART_BODY = {
+    "type": "cart",
+    "id": "cart-1",
+    "path": [{"x_mm": 0, "y_mm": 0}, {"x_mm": 4000, "y_mm": 0}],
+    "speed_mm_s": 800,
+    "length_mm": 1500,
+    "width_mm": 700,
+    "path_end": "loop",
+}
+
+
+def _with_obstacles(tmp_path: Path, *obstacles: dict) -> Path:
+    return _mutated(tmp_path, lambda doc: doc.update(obstacles=list(obstacles)))
+
+
+def test_every_obstacle_type_parses_to_its_plan(tmp_path: Path) -> None:
+    path = _with_obstacles(
+        tmp_path,
+        {"at_s": 0, "body": BOX_BODY},
+        {"at_s": 1, "body": PERSON_BODY, "until_s": 20},
+        {"at_s": 2, "body": CART_BODY},
+    )
+
+    plans = [obstacle.body.to_plan() for obstacle in ScenarioLoader().load(path).obstacles]
+
+    assert plans == [
+        BoxPlacement("box-1", Pose(1000, 2000, 90), RectangleShape(1200, 800)),
+        PersonPlan("walker-1", 0, 0, 5000, 0),
+        CartPlan("cart-1", ((0, 0), (4000, 0)), 800, RectangleShape(1500, 700), CartPathEnd.LOOP),
+    ]
+
+
+@pytest.mark.parametrize("until_s", [5, 4])
+def test_obstacle_must_leave_after_it_arrives(tmp_path: Path, until_s: float) -> None:
+    path = _with_obstacles(tmp_path, {"at_s": 5, "body": BOX_BODY, "until_s": until_s})
+
+    with pytest.raises(ConfigLoadError, match="until_s"):
+        ScenarioLoader().load(path)
+
+
+def test_cart_path_on_one_point_is_rejected(tmp_path: Path) -> None:
+    same_point = [{"x_mm": 3, "y_mm": 3}, {"x_mm": 3, "y_mm": 3}]
+    path = _with_obstacles(tmp_path, {"at_s": 0, "body": {**CART_BODY, "path": same_point}})
+
+    with pytest.raises(ConfigLoadError, match="same point"):
+        ScenarioLoader().load(path)
+
+
+def test_unknown_obstacle_type_is_rejected(tmp_path: Path) -> None:
+    path = _with_obstacles(tmp_path, {"at_s": 0, "body": {**BOX_BODY, "type": "forklift"}})
+
+    with pytest.raises(ConfigLoadError, match="forklift"):
+        ScenarioLoader().load(path)
+
+
+def test_obstacle_id_used_by_a_person_is_rejected(tmp_path: Path) -> None:
+    # A removal names one id, so two obstacles with the same id would be ambiguous.
+    path = _with_obstacles(tmp_path, {"at_s": 0, "body": {**BOX_BODY, "id": "person-1"}})
+
+    with pytest.raises(ConfigLoadError, match="repeated: person-1"):
         ScenarioLoader().load(path)

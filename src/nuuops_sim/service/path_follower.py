@@ -47,11 +47,7 @@ class PathFollower:
 
     def twist_toward(self, path: PlannedPath, pose: Pose) -> Twist:
         cursor = PathCursor(path)
-        target_x_mm, target_y_mm = cursor.point_ahead_mm(
-            pose.x_mm, pose.y_mm, self._lookahead_distance_mm
-        )
-        bearing_deg = math.degrees(math.atan2(target_y_mm - pose.y_mm, target_x_mm - pose.x_mm))
-        heading_error_deg = wrap_deg(bearing_deg - pose.heading_deg)
+        heading_error_deg = self._heading_error_deg(cursor, pose)
         angular_deg_s = self._angular_deg_s(heading_error_deg)
 
         alignment = 1.0 - abs(heading_error_deg) / self._turn_in_place_threshold_deg
@@ -64,6 +60,18 @@ class PathFollower:
             self._limiter.max_speed_mm_s(heading_error_deg),
         )
         return Twist(linear_mm_s, angular_deg_s)
+
+    def is_blocked(self, path: PlannedPath, pose: Pose) -> bool:
+        """The lasers see an obstacle inside the stopping distance toward the lookahead point."""
+        return self._limiter.is_blocked(self._heading_error_deg(PathCursor(path), pose))
+
+    def _heading_error_deg(self, cursor: PathCursor, pose: Pose) -> float:
+        """Turn from the heading to the lookahead point, in the robot frame."""
+        target_x_mm, target_y_mm = cursor.point_ahead_mm(
+            pose.x_mm, pose.y_mm, self._lookahead_distance_mm
+        )
+        bearing_deg = math.degrees(math.atan2(target_y_mm - pose.y_mm, target_x_mm - pose.x_mm))
+        return wrap_deg(bearing_deg - pose.heading_deg)
 
     def _angular_deg_s(self, heading_error_deg: float) -> float:
         limit_deg_s = self._body.max_angular_velocity_deg_s

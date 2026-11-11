@@ -8,6 +8,9 @@ DEFAULT_REST_LINEAR_MM_S = 10.0
 DEFAULT_REST_ANGULAR_DEG_S = 5.0
 # One planner cell: less than this is ramp noise, not progress toward the goal.
 DEFAULT_PROGRESS_MARGIN_MM = 100.0
+# Assumed: no map or profile value is known. Long enough for the robot to come to rest and
+# the scan to show the obstacle, short against SecsToFail.
+DEFAULT_REROUTE_DELAY_S = 1.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +32,8 @@ class NavigationRules:
     rest_linear_mm_s: float = DEFAULT_REST_LINEAR_MM_S
     rest_angular_deg_s: float = DEFAULT_REST_ANGULAR_DEG_S
     progress_margin_mm: float = DEFAULT_PROGRESS_MARGIN_MM
+    # Time the path must stay blocked before a plan around the laser hits, and between plans.
+    reroute_delay_s: float = DEFAULT_REROUTE_DELAY_S
 
 
 def rules_from_profile(profile: RobotProfile) -> NavigationRules:

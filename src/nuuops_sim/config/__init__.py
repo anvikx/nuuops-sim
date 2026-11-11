@@ -1,6 +1,8 @@
 from nuuops_sim.config.arcl_lines_in_order_check import ArclLinesInOrderCheck
 from nuuops_sim.config.blind_laser_fault import BlindLaserFault
 from nuuops_sim.config.block_goal_fault import BlockGoalFault
+from nuuops_sim.config.box_obstacle import BoxObstacle
+from nuuops_sim.config.cart_obstacle import CartObstacle
 from nuuops_sim.config.config_load_error import ConfigLoadError
 from nuuops_sim.config.delay_output_fault import DelayOutputFault
 from nuuops_sim.config.drop_connection_fault import DropConnectionFault
@@ -10,6 +12,8 @@ from nuuops_sim.config.fault_body import FaultBody
 from nuuops_sim.config.force_localization_score_fault import ForceLocalizationScoreFault
 from nuuops_sim.config.laser_profile import LaserProfile
 from nuuops_sim.config.non_negative_sourced_float import NonNegativeSourcedFloat
+from nuuops_sim.config.obstacle_body import ObstacleBody
+from nuuops_sim.config.person_obstacle import PersonObstacle
 from nuuops_sim.config.person_spec import PersonSpec
 from nuuops_sim.config.point_spec import PointSpec
 from nuuops_sim.config.pose_spec import PoseSpec
@@ -23,6 +27,7 @@ from nuuops_sim.config.scenario_loader import ScenarioLoader
 from nuuops_sim.config.scenario_spec import ScenarioSpec
 from nuuops_sim.config.scheduled_command import ScheduledCommand
 from nuuops_sim.config.scheduled_fault import ScheduledFault
+from nuuops_sim.config.scheduled_obstacle import ScheduledObstacle
 from nuuops_sim.config.sourced_float import SourcedFloat
 from nuuops_sim.config.stall_telemetry_fault import StallTelemetryFault
 from nuuops_sim.config.step_back_clock_fault import StepBackClockFault
@@ -33,6 +38,8 @@ __all__ = [
     "ArclLinesInOrderCheck",
     "BlindLaserFault",
     "BlockGoalFault",
+    "BoxObstacle",
+    "CartObstacle",
     "ConfigLoadError",
     "DelayOutputFault",
     "DropConnectionFault",
@@ -42,6 +49,8 @@ __all__ = [
     "ForceLocalizationScoreFault",
     "LaserProfile",
     "NonNegativeSourcedFloat",
+    "ObstacleBody",
+    "PersonObstacle",
     "PersonSpec",
     "PointSpec",
     "PoseSpec",
@@ -55,6 +64,7 @@ __all__ = [
     "ScenarioSpec",
     "ScheduledCommand",
     "ScheduledFault",
+    "ScheduledObstacle",
     "SourcedFloat",
     "StallTelemetryFault",
     "StepBackClockFault",

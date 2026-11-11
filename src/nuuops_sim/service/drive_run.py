@@ -20,6 +20,7 @@ class DriveRun:
         self.timer = timer
         self.phase = DrivePhase.FOLLOWING
         self.replans_used = 0
+        self.blocked_s = 0.0
         self._path = path
         self._cursor = PathCursor(path)
         timer.restart(self._cursor.remaining_mm(*path.waypoints_mm[0]))
@@ -32,6 +33,15 @@ class DriveRun:
         return self._cursor.remaining_mm(pose.x_mm, pose.y_mm)
 
     def replace_path(self, path: PlannedPath, pose: Pose) -> None:
+        self._use_path(path)
+        self.timer.restart(self.remaining_mm(pose))
+
+    def reroute(self, path: PlannedPath, pose: Pose) -> None:
+        """Swap the path but keep the stalled time, so a robot that stays blocked still fails."""
+        self._use_path(path)
+        self.timer.rebase(self.remaining_mm(pose))
+
+    def _use_path(self, path: PlannedPath) -> None:
         self._path = path
         self._cursor = PathCursor(path)
-        self.timer.restart(self.remaining_mm(pose))
+        self.blocked_s = 0.0

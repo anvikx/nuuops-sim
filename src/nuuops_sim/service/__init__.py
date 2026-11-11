@@ -1,4 +1,5 @@
 from nuuops_sim.service.battery_model import BatteryModel
+from nuuops_sim.service.cart_motion import CartMotion
 from nuuops_sim.service.corridor_obstacle_finder import CorridorObstacleFinder
 from nuuops_sim.service.docking_controller import DockingController
 from nuuops_sim.service.environment_model import EnvironmentModel
@@ -12,12 +13,12 @@ from nuuops_sim.service.navigation_controller import NavigationController
 from nuuops_sim.service.navigation_planner import NavigationPlanner
 from nuuops_sim.service.navigation_rules import NavigationRules, rules_from_profile
 from nuuops_sim.service.no_path_error import NoPathError
+from nuuops_sim.service.obstacle_set import ObstacleSet
 from nuuops_sim.service.obstacle_speed_limiter import ObstacleSpeedLimiter
 from nuuops_sim.service.occupancy_grid import OccupancyGrid
 from nuuops_sim.service.path_cursor import PathCursor
 from nuuops_sim.service.path_follower import PathFollower
 from nuuops_sim.service.people_model import PeopleModel
-from nuuops_sim.service.person_plan import PersonPlan
 from nuuops_sim.service.planned_path import PlannedPath
 from nuuops_sim.service.robot_body import RobotBody
 from nuuops_sim.service.robot_sensors import RobotSensors
@@ -28,6 +29,7 @@ from nuuops_sim.service.stopping_distance_model import StoppingDistanceModel
 __all__ = [
     "MANUAL_SPEED_RATIO",
     "BatteryModel",
+    "CartMotion",
     "CorridorObstacleFinder",
     "DockingController",
     "EnvironmentModel",
@@ -41,12 +43,12 @@ __all__ = [
     "NavigationPlanner",
     "NavigationRules",
     "NoPathError",
+    "ObstacleSet",
     "ObstacleSpeedLimiter",
     "OccupancyGrid",
     "PathCursor",
     "PathFollower",
     "PeopleModel",
-    "PersonPlan",
     "PlannedPath",
     "RobotBody",
     "RobotSensors",

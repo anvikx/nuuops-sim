@@ -1,14 +1,12 @@
 from dataclasses import dataclass
 
+from nuuops_sim.model.obstacle_shape import ObstacleShape
+
 
 @dataclass(frozen=True, slots=True)
 class ObstaclePose:
     obstacle_id: str
     x_mm: float
     y_mm: float
-    radius_mm: float
-
-    def __post_init__(self) -> None:
-        if self.radius_mm <= 0:
-            msg = f"radius_mm must be positive, got {self.radius_mm}"
-            raise ValueError(msg)
+    heading_deg: float
+    shape: ObstacleShape

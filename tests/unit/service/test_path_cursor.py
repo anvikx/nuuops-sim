@@ -11,6 +11,12 @@ def test_remaining_shrinks_along_the_path():
     assert cursor.remaining_mm(1000.0, 400.0) == pytest.approx(600.0)
 
 
+def test_remaining_past_the_end_is_the_gap_to_the_end():
+    # Braking carried the robot past the goal. Along the path nothing is left, but the robot
+    # must still drive back, so the gap counts.
+    assert PathCursor(L_PATH).remaining_mm(1000.0, 1100.0) == pytest.approx(100.0)
+
+
 def test_point_ahead_turns_the_corner():
     assert PathCursor(L_PATH).point_ahead_mm(800.0, 0.0, 400.0) == pytest.approx((1000.0, 200.0))
 

@@ -62,3 +62,27 @@ def test_moving_away_counts_as_no_progress(remaining_mm: float) -> None:
     advance_for(timer, 10, remaining_mm)
 
     assert timer.has_expired
+
+
+def test_rebase_keeps_the_stalled_time() -> None:
+    # A reroute gives a longer path. A robot that stays blocked must still fail on time.
+    timer = ProgressTimer(TIMEOUT_S, MARGIN_MM)
+    timer.restart(5000.0)
+    advance_for(timer, 9, 5000.0)
+
+    timer.rebase(7000.0)
+    advance_for(timer, 1, 7000.0)
+
+    assert timer.has_expired
+
+
+def test_progress_on_the_rebased_path_restarts_the_clock() -> None:
+    timer = ProgressTimer(TIMEOUT_S, MARGIN_MM)
+    timer.restart(5000.0)
+    advance_for(timer, 9, 5000.0)
+
+    timer.rebase(7000.0)
+    advance_for(timer, 1, 6800.0)
+    advance_for(timer, 9, 6800.0)
+
+    assert not timer.has_expired

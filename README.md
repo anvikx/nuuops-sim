@@ -29,14 +29,15 @@ The simulator loads a real MobilePlanner map, plans and follows paths, simulates
 ## Features
 
 * ARCL TCP server with password login, on port 7171 by default.
-* Goal, point and route navigation on an ARIA `.map` file, with a global planner on an inflated occupancy grid and a path follower.
+* Goal, point and route navigation on an ARIA `.map` file, with a global planner on an inflated occupancy grid and a path follower. A robot blocked on its path plans around what its lasers see.
 * A drive base with velocity limits, acceleration ramps, emergency deceleration and a command watchdog.
 * 2D lasers ray cast in IR-SIM with seeded range noise, and a localization score that compares the scan with the map.
 * People that walk between points with a social force model (pysocialforce).
+* Boxes and carts that a scenario or the control API adds and removes during a run.
 * Docking, battery and environment sensor models.
 * Scripted scenarios with commands, scheduled faults and checks on the ARCL output, for self tests without NuuOps.
 * Fault injection: E-stop, blocked goal, failed drive, blind laser, forced localization score, and ARCL connection faults (delay, drop, reorder, disconnect).
-* An optional HTTP control API to pause, step, stop, inject faults and read the run log.
+* An optional HTTP control API to pause, step, stop, inject faults, add or remove obstacles and read the run log.
 * An optional writer for NGSI-LD sensor entities in Orion-LD.
 * Optional MQTT telemetry over TLS: pose, status and localization score, on the topics NuuOps reads.
 * An optional live view in the IR-SIM window, with keyboard driving.
@@ -190,7 +191,7 @@ checks:
     within_s: 60
 ```
 
-* `people`, `faults`, `commands` and `checks` can be empty.
+* `people`, `obstacles`, `faults`, `commands` and `checks` can be empty.
 * `arcl_lines_in_order` passes when the lines come in this order within `within_s` seconds of virtual time.
 * A run ends when every check has a result. A scenario with no checks runs until stopped. This is how `idle.yaml` waits for NuuOps.
 
@@ -200,8 +201,39 @@ Shipped scenarios:
 | --- | --- |
 | `scenarios/idle.yaml` | Default. The robot waits in front of the dock for ARCL commands. |
 | `scenarios/goto-arrive.yaml` | Drives from "Infront Of Dock" to Stage and checks the arrival. |
+| `scenarios/obstacles-block-path.yaml` | A box blocks the path until 8 s, then a cart crosses it. |
 | `scenarios/people-cross-path.yaml` | Five people walk across the robot's path. |
+| `scenarios/reroute-around-box.yaml` | A box stands on the path to Stage. The robot plans around it and arrives. |
 | `scenarios/stop-interrupts-goto.yaml` | A stop cuts a goto while it drives. |
+
+### Obstacles
+
+`obstacles` adds a box, a person or a cart at `at_s`, and removes it at `until_s` if you give it. Each `body` has a `type` and an `id`. Ids must be unique over `people` and `obstacles`.
+
+| Type | Fields |
+| --- | --- |
+| `box` | `pose` (centre and heading), `length_mm` (along the heading), `width_mm`. Does not move. |
+| `person` | `start`, `goal`, optional `group`. The same fields as an item in `people`. |
+| `cart` | `path` (2 or more points), `speed_mm_s`, `length_mm`, `width_mm`, `path_end` (`stop` or `loop`, default `stop`). |
+
+```yaml
+obstacles:
+  - at_s: 0
+    until_s: 8
+    body: {type: box, id: box-1, pose: {x_mm: 11300, y_mm: 4300, heading_deg: 90}, length_mm: 1200, width_mm: 400}
+  - at_s: 7
+    body:
+      type: cart
+      id: cart-1
+      path: [{x_mm: 12600, y_mm: 5300}, {x_mm: 12600, y_mm: 3300}]
+      speed_mm_s: 300
+      length_mm: 600
+      width_mm: 400
+```
+
+People walk around boxes. Carts drive their path and do not avoid the robot, people or boxes.
+
+The robot stops in front of an obstacle on its path. When the path stays blocked for 1 s, the robot plans a new path around the laser hits, and tries again each second while it stays blocked. These plans do not reset the map failure rules: a robot that makes no progress for `SecsToFail` replans, and fails after `NumTimesToReplan` such replans.
 
 A self test in free run mode exits with the check result:
 
@@ -243,6 +275,8 @@ Start it with `--control-port`. It has no authentication, so keep it on loopback
 | `POST /step` | Run one tick. Needs a paused run, else `409`. |
 | `POST /stop` | End the run. |
 | `POST /faults` | Queue a fault (JSON body). Returns `202`, `400` for bad JSON, or `422` for an invalid fault. |
+| `POST /obstacles` | Add an obstacle now. The body is an obstacle `body` from the scenario, for example `{"type": "box", "id": "box-2", ...}`. Returns `201`, `400` for bad JSON, `409` if the id is in use, or `422` for an invalid obstacle. |
+| `DELETE /obstacles?id=ID` | Remove an obstacle or a person. Returns `200`, `400` without exactly one `id`, or `404` for an unknown id. |
 | `GET /log?after_line=N` | Up to 200 run log records after line `N`, and `next_after_line` for the next page. |
 
 ## FIWARE writer
@@ -339,10 +373,10 @@ All parts run on one asyncio event loop. A fixed order tick loop advances a virt
 
 Tick order:
 
-1. Apply due faults.
+1. Apply due faults, scripted commands and scheduled obstacles.
 2. Run the queued ARCL commands.
 3. Step keyboard driving (window only).
-4. Move the people and pass their poses to the engine.
+4. Move the people and carts and pass all obstacle poses to the engine.
 5. Navigation sets the drive command, and the body applies limits, ramps and the watchdog.
 6. The engine steps the world.
 7. Sensors read the new world. Then docking, telemetry, the Orion-LD writer and the MQTT publisher step.
@@ -431,6 +465,9 @@ runs/             run logs (made at run time)
 * Only the ARCL commands in the table above exist.
 * `mapObjectInfo` with an unknown name sends no end line.
 * There is one check type, `arcl_lines_in_order`.
+* No endpoint lists the obstacles, and the run log does not record them.
+* Carts do not avoid anything. A cart can drive through the robot.
+* The robot plans around an obstacle only after it stops in front of it, not when it first sees it. The 1 s delay is assumed, not measured on the robot.
 * Some profile values are `assumed`, for example laser range noise. They are not measured on the robot.
 * In the window, a key held while the window loses focus keeps driving until you press and release it again. Matplotlib has no focus lost event.
 

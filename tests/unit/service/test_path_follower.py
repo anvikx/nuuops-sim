@@ -139,6 +139,30 @@ def test_no_scan_yet_gives_zero_linear_speed():
     assert twist.linear_mm_s == 0.0
 
 
+def test_obstacle_inside_stopping_distance_blocks_the_path():
+    wall_x_mm = HALF_LENGTH_MM + STOPPING.stopping_distance_mm(0.0) - 1.0
+    follower = make_follower(scan_with_wall(wall_x_mm))
+    assert follower.is_blocked(STRAIGHT_PATH, FAR_AWAY_POSE)
+
+
+def test_obstacle_farther_than_stopping_distance_does_not_block():
+    follower = make_follower(scan_with_wall(HALF_LENGTH_MM + 400.0))
+    assert not follower.is_blocked(STRAIGHT_PATH, FAR_AWAY_POSE)
+
+
+def test_wall_ahead_does_not_block_a_path_to_the_side():
+    # The robot turns toward the path first. Only the strip toward the path counts.
+    follower = make_follower(scan_with_wall(HALF_LENGTH_MM + 10.0))
+    path = PlannedPath(((0.0, 0.0), (0.0, 5000.0)), 5000.0)
+    assert not follower.is_blocked(path, Pose(0.0, 0.0, 0.0))
+
+
+def test_no_scan_yet_does_not_block():
+    # Nothing is known, so a replan around laser hits has nothing to plan around.
+    follower = PathFollower(BODY, ScriptedSensorPort(), (LASER_NAME,), STOPPING)
+    assert not follower.is_blocked(STRAIGHT_PATH, FAR_AWAY_POSE)
+
+
 def test_unknown_laser_error_is_not_swallowed():
     class MissingLaserPort(ScriptedSensorPort):
         def latest_scan(self, laser_name):
@@ -153,6 +177,14 @@ def test_slows_into_the_path_end():
     short_path = PlannedPath(((0.0, 0.0), (200.0, 0.0)), 200.0)
     twist = make_follower(clear_scan()).twist_toward(short_path, FAR_AWAY_POSE)
     assert twist.linear_mm_s == pytest.approx((2 * DECELERATION_MM_S2 * 200.0) ** 0.5)
+
+
+def test_drives_back_to_an_end_it_overshot():
+    # Previously the braking speed came from the arc left on the path, 0 past the end, so a
+    # robot facing back to the goal only turned and stood until SecsToFail.
+    short_path = PlannedPath(((0.0, 0.0), (200.0, 0.0)), 200.0)
+    twist = make_follower(clear_scan()).twist_toward(short_path, Pose(300.0, 0.0, 180.0))
+    assert twist.linear_mm_s == pytest.approx((2 * DECELERATION_MM_S2 * 100.0) ** 0.5)
 
 
 @pytest.mark.parametrize("heading_deg", [-170.0, -60.0, -10.0, 0.0, 20.0, 90.0, 179.0])

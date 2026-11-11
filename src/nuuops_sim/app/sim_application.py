@@ -50,14 +50,15 @@ from nuuops_sim.runtime import (
 )
 from nuuops_sim.scenario.arcl_lines_in_order_evaluator import ArclLinesInOrderEvaluator
 from nuuops_sim.scenario.fault_targets import FaultTargets
+from nuuops_sim.scenario.obstacle_scheduler import ObstacleScheduler
 from nuuops_sim.scenario.scenario_result import ScenarioResult
 from nuuops_sim.scenario.scenario_runner import ScenarioRunner
 from nuuops_sim.scenario.scripted_command_player import ScriptedCommandPlayer
 from nuuops_sim.scenario.scripted_scenario_hooks import ScriptedScenarioHooks
 from nuuops_sim.scenario.scripted_wire_tap import ScriptedWireTap
 from nuuops_sim.service import (
+    ObstacleSet,
     PeopleModel,
-    PersonPlan,
 )
 
 PROFILES_DIR_NAME = "profiles"
@@ -171,7 +172,7 @@ class SimApplication:
         robot = RobotBuilder(seeds, clock, options.render_mode, options.trail_s).build(
             world, profile, spec.to_pose()
         )
-        people = self._build_people(spec, world, seeds)
+        obstacles = ObstacleSet(self._build_people(spec, world, seeds))
 
         inbox = CommandInbox()
         server = self._build_server(inbox)
@@ -183,12 +184,13 @@ class SimApplication:
 
         mqtt_publisher = self._build_mqtt_publisher(robot.telemetry_source, formatter)
         targets = FaultTargets(server, robot.sensors, robot.navigation, mqtt_publisher)
-        runner, hooks = self._build_scenario(spec, robot, server, targets, formatter, inbox)
+        runner = self._build_scenario(spec, robot, server, targets, formatter)
+        hooks = self._build_hooks(spec, runner, inbox, obstacles)
         entity_writer = self._build_entity_writer(robot.telemetry_source)
         participants = TickParticipants(
             inbox,
             executor,
-            people,
+            obstacles,
             robot.navigation,
             robot.body,
             robot.engine,
@@ -201,7 +203,7 @@ class SimApplication:
         runtime = SimRuntime(clock, self._build_pacer(), participants, hooks, run_log)
         # Without a window the sim would run on unseen, and only kill could end it.
         robot.engine.on_window_closed(runtime.stop)
-        control_api = self._build_control_api(spec, runtime, clock, runner, run_log)
+        control_api = self._build_control_api(spec, runtime, clock, runner, run_log, obstacles)
         return SimGraph(
             runtime,
             server,
@@ -217,17 +219,7 @@ class SimApplication:
     def _build_people(
         self, spec: ScenarioSpec, world: WorldModel, seeds: SeedSource
     ) -> PeopleModel:
-        plans = tuple(
-            PersonPlan(
-                person.id,
-                person.start.x_mm,
-                person.start.y_mm,
-                person.goal.x_mm,
-                person.goal.y_mm,
-                person.group,
-            )
-            for person in spec.people
-        )
+        plans = tuple(person.to_plan() for person in spec.people)
         return PeopleModel(
             plans, world.line_segments_mm, seeds.random_for("people"), ASSUMED_PERSON_RADIUS_MM
         )
@@ -251,8 +243,7 @@ class SimApplication:
         server: ArclServer,
         targets: FaultTargets,
         formatter: ArclLineFormatter,
-        inbox: CommandInbox,
-    ) -> tuple[ScenarioRunner, ScriptedScenarioHooks]:
+    ) -> ScenarioRunner:
         evaluators = [
             ArclLinesInOrderEvaluator(f"arcl_lines_in_order[{index}]", check)
             for index, check in enumerate(spec.checks)
@@ -260,13 +251,23 @@ class SimApplication:
         for evaluator in evaluators:
             server.add_line_listener(evaluator)
         runner = ScenarioRunner(spec.name, spec.faults, targets, evaluators)
-        player = ScriptedCommandPlayer(spec.commands, ArclCommandParser(), inbox)
         # Previously only free run had the tap. broadcast sends only to logged in sessions, so
         # a real time run with no client failed every line check.
         tap = ScriptedWireTap(formatter, evaluators, server.has_logged_in_session)
         robot.navigation.add_listener(tap)
         robot.docking.add_listener(tap)
-        return runner, ScriptedScenarioHooks(runner, player)
+        return runner
+
+    def _build_hooks(
+        self,
+        spec: ScenarioSpec,
+        runner: ScenarioRunner,
+        inbox: CommandInbox,
+        obstacles: ObstacleSet,
+    ) -> ScriptedScenarioHooks:
+        player = ScriptedCommandPlayer(spec.commands, ArclCommandParser(), inbox)
+        scheduler = ObstacleScheduler(spec.obstacles, obstacles)
+        return ScriptedScenarioHooks(runner, player, scheduler)
 
     def _after_sensor_steppers(
         self,
@@ -292,12 +293,14 @@ class SimApplication:
         clock: SimClock,
         runner: ScenarioRunner,
         run_log: RunLogWriter,
+        obstacles: ObstacleSet,
     ) -> ControlApi | None:
         options = self._options
         if options.control_port is None:
             return None
         controller = SimController(spec.name, options.mode, runtime, clock, runner, run_log)
-        return ControlApi(options.control_host, options.control_port, ControlRouter(controller))
+        router = ControlRouter(controller, obstacles)
+        return ControlApi(options.control_host, options.control_port, router)
 
     def _build_entity_writer(self, telemetry: TelemetryPort) -> SensorEntityWriter | None:
         orion_url = self._options.orion_url

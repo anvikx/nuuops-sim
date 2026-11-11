@@ -81,7 +81,8 @@ class NavigationRig:
         follower = PathFollower(spec, sensors, self.laser_names, stopping)
         self.planner = NavigationPlanner(
             world,
-            GlobalPlanner(OccupancyGrid(world, INFLATION_RADIUS_MM)),
+            # The radius the app plans with. Less lets pure pursuit cut corners into obstacles.
+            GlobalPlanner(OccupancyGrid(world, spec.circumscribed_radius_mm)),
             LaserHitMapper(sensors, spec.lasers),
         )
         self.controller = NavigationController(

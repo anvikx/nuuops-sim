@@ -23,7 +23,7 @@ from contract_world import (
     make_walled_room,
 )
 
-from nuuops_sim.model import EngineCapabilityError, ObstaclePose, Pose, Twist
+from nuuops_sim.model import CircleShape, EngineCapabilityError, ObstaclePose, Pose, Twist
 from nuuops_sim.port import SimEnginePort
 
 POSITION_TOLERANCE_MM = 1.0
@@ -198,7 +198,9 @@ def test_obstacle_in_front_shortens_the_centre_beam_and_removal_restores_it(
     engine: SimEnginePort,
 ) -> None:
     obstacle_x_mm = 2000.0
-    engine.set_obstacle_poses([ObstaclePose("person_1", obstacle_x_mm, 0.0, OBSTACLE_RADIUS_MM)])
+    engine.set_obstacle_poses(
+        [ObstaclePose("person_1", obstacle_x_mm, 0.0, 0.0, CircleShape(OBSTACLE_RADIUS_MM))]
+    )
     blocked_range_mm = centre_beam_range_mm(engine)
 
     engine.set_obstacle_poses([])

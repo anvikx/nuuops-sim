@@ -7,7 +7,7 @@ from nuuops_sim.runtime.after_sensor_stepper import AfterSensorStepper
 from nuuops_sim.runtime.command_inbox import CommandInbox
 from nuuops_sim.service.manual_driver import ManualDriver
 from nuuops_sim.service.navigation_controller import NavigationController
-from nuuops_sim.service.people_model import PeopleModel
+from nuuops_sim.service.obstacle_set import ObstacleSet
 from nuuops_sim.service.robot_body import RobotBody
 from nuuops_sim.service.robot_sensors import RobotSensors
 
@@ -18,7 +18,7 @@ class TickParticipants:
 
     inbox: CommandInbox
     executor: ArclCommandExecutor
-    people: PeopleModel
+    obstacles: ObstacleSet
     navigation: NavigationController
     body: RobotBody
     engine: SimEnginePort
