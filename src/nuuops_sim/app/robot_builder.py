@@ -1,7 +1,13 @@
 from nuuops_sim.app.planned_path_view import PlannedPathView
 from nuuops_sim.app.robot_parts import RobotParts
 from nuuops_sim.config import RobotProfile
-from nuuops_sim.engine import IRSimEngine, IRSimSceneBuilder, KeyboardDriveInput, RenderMode
+from nuuops_sim.engine import (
+    IRSimEngine,
+    IRSimSceneBuilder,
+    KeyboardDriveInput,
+    PlacementButtons,
+    RenderMode,
+)
 from nuuops_sim.model import Pose, RobotBodySpec, WorldModel
 from nuuops_sim.runtime import SeedSource, SimClock
 from nuuops_sim.service import (
@@ -33,20 +39,32 @@ ASSUMED_LASER_DROPOUT_RATIO = 0.0
 
 
 class RobotBuilder:
-    """Builds the robot objects of one run: engine, body, sensors, navigation, docking."""
+    """Builds the robot objects of one run: engine, body, sensors, navigation, docking.
+
+    The placement buttons are not part of the robot. They go to the engine, which owns the
+    window.
+    """
 
     def __init__(
-        self, seeds: SeedSource, clock: SimClock, render_mode: RenderMode, trail_s: float
+        self,
+        seeds: SeedSource,
+        clock: SimClock,
+        render_mode: RenderMode,
+        trail_s: float,
+        placement_buttons: PlacementButtons | None,
     ) -> None:
         self._seeds = seeds
         self._clock = clock
         self._render_mode = render_mode
         self._trail_s = trail_s
+        self._placement_buttons = placement_buttons
 
     def build(self, world: WorldModel, profile: RobotProfile, start_pose: Pose) -> RobotParts:
         body_spec = profile.to_body_spec()
         keyboard = KeyboardDriveInput() if self._render_mode is RenderMode.WINDOW else None
-        engine = IRSimEngine(IRSimSceneBuilder(self._render_mode, keyboard, self._trail_s))
+        engine = IRSimEngine(
+            IRSimSceneBuilder(self._render_mode, keyboard, self._trail_s, self._placement_buttons)
+        )
         engine.reset(world, body_spec, start_pose)
         body = RobotBody(engine, body_spec, profile.watchdog_timeout_s.require("watchdog"))
         sensors = self._build_sensors(world, body_spec, engine)

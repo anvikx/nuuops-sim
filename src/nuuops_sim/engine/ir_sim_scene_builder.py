@@ -11,6 +11,7 @@ from nuuops_sim.engine.ir_sim_scene import IRSimScene
 from nuuops_sim.engine.ir_sim_units import MM_PER_M, deg_to_rad, mm_to_m
 from nuuops_sim.engine.keyboard_drive_input import KeyboardDriveInput
 from nuuops_sim.engine.map_overlay import MapOverlay
+from nuuops_sim.engine.placement_buttons import PlacementButtons
 from nuuops_sim.engine.render_mode import RenderMode
 from nuuops_sim.model import MAP_POINT_CELL_MM, LaserSpec, Pose, RobotBodySpec, WorldModel
 
@@ -59,7 +60,8 @@ def _lidar_options(laser: LaserSpec) -> dict[str, object]:
 class IRSimSceneBuilder:
     """Builds an IR-SIM environment from our value objects, headless or in a window.
 
-    The keyboard, when given, listens to the window. Headless it hears nothing.
+    The keyboard and the placement buttons, when given, listen to the window. Headless they
+    hear nothing.
     """
 
     def __init__(
@@ -67,12 +69,14 @@ class IRSimSceneBuilder:
         render_mode: RenderMode = RenderMode.HEADLESS,
         keyboard: KeyboardDriveInput | None = None,
         trail_s: float = DEFAULT_TRAIL_S,
+        placement_buttons: PlacementButtons | None = None,
     ) -> None:
         if not 0 < trail_s < math.inf:
             msg = f"trail_s must be positive and finite, got {trail_s}"
             raise ValueError(msg)
         self._render_mode = render_mode
         self._keyboard = keyboard
+        self._placement_buttons = placement_buttons
         # IR-SIM keeps one trail state per step. The engine also drops older states, see
         # IRSimEngine.step.
         self._trail_state_count = max(1, round(trail_s / STEP_TIME_S))
@@ -109,6 +113,8 @@ class IRSimSceneBuilder:
         # IR-SIM frames its default 10 x 10 m world. Frame the map instead.
         axes = pyplot.gca()
         MapOverlay().draw(axes, world)
+        if self._placement_buttons is not None:
+            self._placement_buttons.attach(pyplot.gcf(), axes)
         axes.set_xlim(mm_to_m(world.min_corner_mm[0]), mm_to_m(world.max_corner_mm[0]))
         axes.set_ylim(mm_to_m(world.min_corner_mm[1]), mm_to_m(world.max_corner_mm[1]))
 

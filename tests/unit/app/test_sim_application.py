@@ -7,14 +7,16 @@ from pathlib import Path
 import matplotlib
 import pytest
 from matplotlib import pyplot
-from matplotlib.backend_bases import CloseEvent
+from matplotlib.backend_bases import CloseEvent, MouseButton, MouseEvent
 
 from nuuops_sim.app import sim_application
 from nuuops_sim.app.run_mode import RunMode
 from nuuops_sim.app.sim_application import SimApplication
 from nuuops_sim.app.sim_options import SimOptions
-from nuuops_sim.engine import IRSimEngine, RenderMode
+from nuuops_sim.engine import IRSimEngine, PlacementKind, RenderMode
+from nuuops_sim.engine.placement_buttons import BUTTON_LABELS
 from nuuops_sim.log.run_log_writer import RunLogWriter
+from nuuops_sim.model import ObstaclePose
 from nuuops_sim.protocol.mqtt_connection import MqttConnection
 from nuuops_sim.protocol.mqtt_message import MqttMessage
 from nuuops_sim.protocol.mqtt_settings import MqttSettings
@@ -29,6 +31,9 @@ UNREACHABLE_ORION_URL = "http://127.0.0.1:9"
 TICK_FAILURE = "tick failed"
 # goto-arrive needs about 6 s to arrive, so a close at tick 10 comes first.
 CLOSE_AT_TICK = 10
+PLACE_AT_TICK = 5
+# Clear floor away from the goto-arrive path, inside the map view.
+PLACED_BOX_M = (1.0, -3.0)
 MQTT_STOP_FAILURE = "mqtt stop failed"
 BROKER = MqttSettings("127.0.0.1", 18883, "sim", LOGIN_SECRET, Path("ca.crt"))
 
@@ -270,3 +275,54 @@ def test_closing_the_window_ends_the_run(root_dir: Path, monkeypatch: pytest.Mon
 
     assert step_count == CLOSE_AT_TICK
     assert result.outcomes == ()
+
+
+def _left_click(x_px: float, y_px: float) -> None:
+    canvas = pyplot.gcf().canvas
+    MouseEvent("button_press_event", canvas, x_px, y_px, MouseButton.LEFT)._process()
+    MouseEvent("button_release_event", canvas, x_px, y_px, MouseButton.LEFT)._process()
+
+
+def _place_box_with_the_mouse() -> None:
+    figure = pyplot.gcf()
+    (box_button_axes,) = [
+        axes
+        for axes in figure.axes
+        if any(text.get_text() == BUTTON_LABELS[PlacementKind.BOX] for text in axes.texts)
+    ]
+    _left_click(*box_button_axes.transAxes.transform((0.5, 0.5)))
+    _left_click(*figure.gca().transData.transform(PLACED_BOX_M))
+
+
+@pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
+def test_box_placed_in_the_window_reaches_the_engine(
+    root_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    matplotlib.use("Agg")
+    step_count = 0
+    engine_step = IRSimEngine.step
+    engine_poses = IRSimEngine.set_obstacle_poses
+    shown_ids: set[str] = set()
+
+    def step_then_place(engine: IRSimEngine, dt_s: float) -> None:
+        nonlocal step_count
+        engine_step(engine, dt_s)
+        step_count += 1
+        if step_count == PLACE_AT_TICK:
+            _place_box_with_the_mouse()
+
+    def record_poses(engine: IRSimEngine, obstacles: tuple[ObstaclePose, ...]) -> None:
+        shown_ids.update(obstacle.obstacle_id for obstacle in obstacles)
+        engine_poses(engine, obstacles)
+
+    monkeypatch.setattr(IRSimEngine, "step", step_then_place)
+    monkeypatch.setattr(IRSimEngine, "set_obstacle_poses", record_poses)
+    options = replace(_options(root_dir, "goto-arrive"), render_mode=RenderMode.WINDOW)
+
+    try:
+        result = _run(options)
+    finally:
+        pyplot.close("all")
+
+    assert result.exit_code() == 0
+    assert "box-clicked-1" in shown_ids

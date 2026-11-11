@@ -2,6 +2,7 @@ import asyncio
 import signal
 
 from nuuops_sim.api import ControlApi, ControlRouter
+from nuuops_sim.app.clicked_obstacle_placer import ClickedObstaclePlacer
 from nuuops_sim.app.robot_builder import RobotBuilder
 from nuuops_sim.app.robot_parts import RobotParts
 from nuuops_sim.app.run_mode import RunMode
@@ -15,6 +16,7 @@ from nuuops_sim.config import (
     ScenarioLoader,
     ScenarioSpec,
 )
+from nuuops_sim.engine import PlacementButtons, RenderMode
 from nuuops_sim.importer.aria_map_importer import AriaMapImporter
 from nuuops_sim.importer.map_config_reader import MapConfigReader
 from nuuops_sim.log.run_log_writer import RunLogWriter
@@ -170,10 +172,16 @@ class SimApplication:
         clock = SimClock()
         seeds = SeedSource(spec.seed)
         options = self._options
-        robot = RobotBuilder(seeds, clock, options.render_mode, options.trail_s).build(
-            world, profile, spec.to_pose()
-        )
+        placement_buttons = PlacementButtons() if options.render_mode is RenderMode.WINDOW else None
+        robot = RobotBuilder(
+            seeds, clock, options.render_mode, options.trail_s, placement_buttons
+        ).build(world, profile, spec.to_pose())
         obstacles = ObstacleSet(self._build_people(spec, world, seeds))
+        placer = (
+            None
+            if placement_buttons is None
+            else ClickedObstaclePlacer(placement_buttons, obstacles)
+        )
 
         inbox = CommandInbox()
         server = self._build_server(inbox)
@@ -197,7 +205,7 @@ class SimApplication:
             robot.engine,
             robot.sensors,
             server,
-            self._after_sensor_steppers(robot, entity_writer, mqtt_publisher),
+            self._after_sensor_steppers(robot, placer, entity_writer, mqtt_publisher),
             robot.manual_driver,
         )
         run_log = self._open_run_log(spec)
@@ -278,12 +286,16 @@ class SimApplication:
     def _after_sensor_steppers(
         self,
         robot: RobotParts,
+        placer: ClickedObstaclePlacer | None,
         entity_writer: SensorEntityWriter | None,
         mqtt_publisher: MqttTelemetryPublisher | None,
     ) -> tuple[AfterSensorStepper, ...]:
         steppers: list[AfterSensorStepper] = [robot.docking, robot.telemetry_source]
         if robot.planned_path_view is not None:
             steppers.append(robot.planned_path_view)
+        # Only with the sim window, where obstacles can be placed with the mouse.
+        if placer is not None:
+            steppers.append(placer)
         # Orion-LD writer is opt in (--orion-url). It reads the snapshot, so it runs last.
         if entity_writer is not None:
             steppers.append(entity_writer)

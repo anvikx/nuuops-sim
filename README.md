@@ -40,7 +40,7 @@ The simulator loads a real MobilePlanner map, plans and follows paths, simulates
 * An optional HTTP control API to pause, step, stop, inject faults, add or remove obstacles and read the run log.
 * An optional writer for NGSI-LD sensor entities in Orion-LD.
 * Optional MQTT telemetry over TLS: pose, status and localization score, on the topics NuuOps reads.
-* An optional live view in the IR-SIM window, with keyboard driving.
+* An optional live view in the IR-SIM window, with keyboard driving and obstacles placed with the mouse.
 * Repeatable runs: one seed per scenario, a virtual clock, and a JSON Lines run log.
 
 ## Quick start
@@ -80,7 +80,7 @@ NuuOps can then read the goals and routes from the map and send goto, patrol, st
 * map walls (lines) and scan points (dots)
 * forbidden areas (red)
 * goals (blue stars) and docks (green squares), with their names
-* the robot, its laser rays, and the people
+* the robot, its laser rays, the people, boxes and carts
 * the robot trail (gray), the last 5 minutes of travel (set with `--trail-minutes`)
 * the planned path of the running goto, point goto or patrol leg (orange dashes)
 
@@ -103,6 +103,22 @@ When no goto, point goto or patrol runs, you can drive the robot from the keyboa
 * Driving away from the dock ends docking: the robot reports Undocked and stops charging.
 * While a goto, point goto or patrol runs, the keys do nothing, so a NuuOps command takes control. Send `stop` to get control back early.
 * Keyboard driving sends no ARCL event. NuuOps sees the new pose in `status`.
+
+### Placing obstacles with the mouse
+
+The buttons under the map put obstacles into the running world. Click a button (it turns gold), then click the map.
+
+| Button | Map clicks | Obstacle |
+| --- | --- | --- |
+| Add box | 1 | A 600 x 600 mm box that stays there. |
+| Add person | 1 | A person without a goal, who wanders. |
+| Add cart | 2: start and end | A 600 x 400 mm cart that drives from start to end and back at 300 mm/s. |
+
+* Each button places one obstacle. Click it again for the next one.
+* Click a gold button again to cancel.
+* Clicks while the toolbar pans or zooms place nothing.
+* The ids are `box-clicked-1`, `person-clicked-2` and so on. Remove an obstacle with `DELETE /obstacles?id=<id>` on the control API.
+* The sim does not check the place: a box on a wall or on the robot is accepted.
 * The other window keys (save, quit, zoom, and IR-SIM pause and reset) are off, so they cannot change the world behind the sim clock.
 
 ## Command line
