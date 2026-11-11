@@ -59,6 +59,7 @@ from nuuops_sim.scenario.scripted_wire_tap import ScriptedWireTap
 from nuuops_sim.service import (
     ObstacleSet,
     PeopleModel,
+    WanderGoalPicker,
 )
 
 PROFILES_DIR_NAME = "profiles"
@@ -220,8 +221,13 @@ class SimApplication:
         self, spec: ScenarioSpec, world: WorldModel, seeds: SeedSource
     ) -> PeopleModel:
         plans = tuple(person.to_plan() for person in spec.people)
+        goal_picker = WanderGoalPicker(world, ASSUMED_PERSON_RADIUS_MM, seeds.random_for("wander"))
         return PeopleModel(
-            plans, world.line_segments_mm, seeds.random_for("people"), ASSUMED_PERSON_RADIUS_MM
+            plans,
+            world.line_segments_mm,
+            seeds.random_for("people"),
+            ASSUMED_PERSON_RADIUS_MM,
+            goal_picker,
         )
 
     def _build_server(self, inbox: CommandInbox) -> ArclServer:

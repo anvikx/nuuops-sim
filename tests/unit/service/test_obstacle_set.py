@@ -11,12 +11,23 @@ from nuuops_sim.model import (
     Pose,
     RectangleShape,
     UnknownObstacleError,
+    WorldModel,
 )
 from nuuops_sim.runtime.seed_source import SeedSource
-from nuuops_sim.service import ObstacleSet, PeopleModel
+from nuuops_sim.service import ObstacleSet, PeopleModel, WanderGoalPicker
 
 DT_S = 0.1
 NO_WALLS = np.empty((0, 4), dtype=np.float64)
+OPEN_WORLD = WorldModel(
+    line_segments_mm=NO_WALLS,
+    points_mm=np.empty((0, 2), dtype=np.float64),
+    goals=(),
+    docks=(),
+    forbidden_areas=(),
+    routes=(),
+    min_corner_mm=(0.0, 0.0),
+    max_corner_mm=(10000.0, 10000.0),
+)
 WALKER = PersonPlan("walker", 1000.0, 2000.0, 9000.0, 2000.0)
 # Long side across the walker's line, so it blocks the way to the goal.
 BOX = BoxPlacement("box", Pose(4000.0, 2000.0, 90.0), RectangleShape(3000.0, 400.0))
@@ -24,7 +35,9 @@ CART = CartPlan("cart", ((0.0, 0.0), (5000.0, 0.0)), 1000.0, RectangleShape(1200
 
 
 def build(people=()):
-    return ObstacleSet(PeopleModel(people, NO_WALLS, SeedSource(1).random_for("people"), 250.0))
+    seeds = SeedSource(1)
+    picker = WanderGoalPicker(OPEN_WORLD, 250.0, seeds.random_for("wander"))
+    return ObstacleSet(PeopleModel(people, NO_WALLS, seeds.random_for("people"), 250.0, picker))
 
 
 def ids(obstacles: ObstacleSet) -> list[str]:

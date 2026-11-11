@@ -166,6 +166,23 @@ def test_every_obstacle_type_parses_to_its_plan(tmp_path: Path) -> None:
     ]
 
 
+def test_person_without_a_goal_wanders(tmp_path: Path) -> None:
+    wanderer = {key: value for key, value in PERSON_BODY.items() if key != "goal"}
+    path = _with_obstacles(tmp_path, {"at_s": 0, "body": wanderer})
+
+    plan = ScenarioLoader().load(path).obstacles[0].body.to_plan()
+
+    assert plan == PersonPlan("walker-1", 0, 0)
+
+
+def test_wandering_person_in_a_group_is_rejected(tmp_path: Path) -> None:
+    wanderer = {key: value for key, value in PERSON_BODY.items() if key != "goal"}
+    path = _with_obstacles(tmp_path, {"at_s": 0, "body": {**wanderer, "group": "pair"}})
+
+    with pytest.raises(ConfigLoadError, match="wander"):
+        ScenarioLoader().load(path)
+
+
 @pytest.mark.parametrize("until_s", [5, 4])
 def test_obstacle_must_leave_after_it_arrives(tmp_path: Path, until_s: float) -> None:
     path = _with_obstacles(tmp_path, {"at_s": 5, "body": BOX_BODY, "until_s": until_s})

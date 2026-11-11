@@ -1,19 +1,47 @@
 import numpy as np
 import pytest
 
-from nuuops_sim.model import CircleShape, PersonPlan, UnknownObstacleError
+from nuuops_sim.model import CircleShape, PersonPlan, UnknownObstacleError, WorldModel
 from nuuops_sim.runtime.seed_source import SeedSource
-from nuuops_sim.service import PeopleModel
+from nuuops_sim.service import PeopleModel, WanderGoalPicker
+from nuuops_sim.service.people_model import LEG_TIME_LIMIT_S
+from nuuops_sim.service.wander_goal_picker import MAX_LEG_MM
 
 DT_S = 0.1
 RADIUS_MM = 200.0
 NO_WALLS = np.empty((0, 4), dtype=np.float64)
+NO_POINTS = np.empty((0, 2), dtype=np.float64)
 WALKER = PersonPlan("walker", 1000.0, 2000.0, 9000.0, 2000.0)
 OTHER = PersonPlan("other", 1000.0, 6000.0, 9000.0, 6000.0)
+WANDERER = PersonPlan("wanderer", 10000.0, 10000.0)
+ROOM_SIDE_MM = 20000.0
+ROOM_WALLS = np.array(
+    [
+        [0.0, 0.0, ROOM_SIDE_MM, 0.0],
+        [ROOM_SIDE_MM, 0.0, ROOM_SIDE_MM, ROOM_SIDE_MM],
+        [ROOM_SIDE_MM, ROOM_SIDE_MM, 0.0, ROOM_SIDE_MM],
+        [0.0, ROOM_SIDE_MM, 0.0, 0.0],
+    ]
+)
+
+
+def world_of(walls):
+    return WorldModel(
+        line_segments_mm=walls,
+        points_mm=NO_POINTS,
+        goals=(),
+        docks=(),
+        forbidden_areas=(),
+        routes=(),
+        min_corner_mm=(0.0, 0.0),
+        max_corner_mm=(ROOM_SIDE_MM, ROOM_SIDE_MM),
+    )
 
 
 def build(plans, seed=1, walls=NO_WALLS):
-    return PeopleModel(plans, walls, SeedSource(seed).random_for("people"), RADIUS_MM)
+    seeds = SeedSource(seed)
+    picker = WanderGoalPicker(world_of(walls), RADIUS_MM, seeds.random_for("wander"))
+    return PeopleModel(plans, walls, seeds.random_for("people"), RADIUS_MM, picker)
 
 
 def run(model, steps):
@@ -95,7 +123,6 @@ def test_obstacle_poses_match_people():
     ]
 
 
-@pytest.mark.filterwarnings("ignore:invalid value:RuntimeWarning")
 def test_person_at_goal_stays_put():
     stuck = PersonPlan("stuck", 500.0, 500.0, 500.0, 500.0)
     person = run(build([stuck]), 5)[0]
@@ -194,3 +221,81 @@ def test_added_walls_push_person_away_and_can_be_taken_back():
 
     assert walled.y_mm < free.y_mm
     assert run(cleared_model, 20)[0] == free
+
+
+def goal_of(model, index):
+    return tuple(model._crowd.peds.goal()[index] * 1000.0)
+
+
+def test_wanderer_keeps_walking_to_new_goals_inside_the_room():
+    model = build([WANDERER], walls=ROOM_WALLS)
+    walked_mm = 0.0
+    previous = model.people()[0]
+
+    for _ in range(600):
+        person = run(model, 1)[0]
+        walked_mm += np.hypot(person.x_mm - previous.x_mm, person.y_mm - previous.y_mm)
+        previous = person
+        assert 0.0 < person.x_mm < ROOM_SIDE_MM
+        assert 0.0 < person.y_mm < ROOM_SIDE_MM
+
+    # One goal is at most MAX_LEG_MM away, so a longer walk needs new goals.
+    assert walked_mm > 2 * MAX_LEG_MM
+
+
+def test_wanderer_starts_toward_its_first_goal_at_walking_speed():
+    person = build([WANDERER], walls=ROOM_WALLS).people()[0]
+
+    assert 800.0 <= np.hypot(person.velocity_x_mm_s, person.velocity_y_mm_s) <= 1400.0
+
+
+def test_wanderer_that_is_held_up_picks_a_new_goal():
+    model = build([WANDERER], walls=ROOM_WALLS)
+    # A ring of walls around the goal: the wanderer can never arrive.
+    goal_x_mm, goal_y_mm = goal_of(model, 0)
+    ring = np.array(
+        [
+            [goal_x_mm - 600.0, goal_y_mm - 600.0, goal_x_mm + 600.0, goal_y_mm - 600.0],
+            [goal_x_mm + 600.0, goal_y_mm - 600.0, goal_x_mm + 600.0, goal_y_mm + 600.0],
+            [goal_x_mm + 600.0, goal_y_mm + 600.0, goal_x_mm - 600.0, goal_y_mm + 600.0],
+            [goal_x_mm - 600.0, goal_y_mm + 600.0, goal_x_mm - 600.0, goal_y_mm - 600.0],
+        ]
+    )
+    model.set_added_walls(ring)
+
+    run(model, round((LEG_TIME_LIMIT_S - 1.0) / DT_S))
+    assert goal_of(model, 0) == pytest.approx((goal_x_mm, goal_y_mm))
+    run(model, round(2.0 / DT_S))
+    assert goal_of(model, 0) != pytest.approx((goal_x_mm, goal_y_mm))
+
+
+def test_wanderer_with_no_room_to_walk_stands_still():
+    closet = np.array(
+        [[0.0, 0.0, 1200.0, 0.0], [1200.0, 0.0, 1200.0, 1200.0], [1200.0, 1200.0, 0.0, 1200.0]]
+    )
+    stuck = PersonPlan("stuck", 600.0, 600.0)
+    model = build([stuck], walls=np.vstack((closet, [[0.0, 1200.0, 0.0, 0.0]])))
+
+    person = run(model, 20)[0]
+
+    assert (person.x_mm, person.y_mm) == (600.0, 600.0)
+    assert (person.velocity_x_mm_s, person.velocity_y_mm_s) == (0.0, 0.0)
+
+
+def test_same_seed_gives_the_same_wander():
+    first = run(build([WANDERER, WALKER], seed=5, walls=ROOM_WALLS), 300)
+    second = run(build([WANDERER, WALKER], seed=5, walls=ROOM_WALLS), 300)
+
+    assert first == second
+
+
+def test_removed_wanderer_can_be_added_again():
+    model = build([WANDERER], walls=ROOM_WALLS)
+    run(model, 5)
+
+    model.remove("wanderer")
+    model.add(WANDERER)
+
+    # The leg time and goal of the first wanderer must not carry over to the new one.
+    person = run(model, 20)[0]
+    assert np.hypot(person.x_mm - WANDERER.start_x_mm, person.y_mm - WANDERER.start_y_mm) > 1000.0

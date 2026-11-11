@@ -213,7 +213,7 @@ Shipped scenarios:
 | Type | Fields |
 | --- | --- |
 | `box` | `pose` (centre and heading), `length_mm` (along the heading), `width_mm`. Does not move. |
-| `person` | `start`, `goal`, optional `group`. The same fields as an item in `people`. |
+| `person` | `start`, optional `goal`, optional `group`. The same fields as an item in `people`. |
 | `cart` | `path` (2 or more points), `speed_mm_s`, `length_mm`, `width_mm`, `path_end` (`stop` or `loop`, default `stop`). |
 
 ```yaml
@@ -232,6 +232,10 @@ obstacles:
 ```
 
 People walk around boxes. Carts drive their path and do not avoid the robot, people or boxes.
+
+A person without `goal` wanders. It walks to a random point that it can see in a straight line, 1 m to 10 m away, with room to stand and outside forbidden areas. It picks the next point when it arrives, or after 25 s on one point (for example when a box or a crowd holds it up). A wanderer cannot have a `group`. The walking speed range (0.8 m/s to 1.4 m/s) is a placeholder until recorded data exists.
+
+People avoid map walls, boxes and other people. They do not avoid the robot or carts.
 
 The robot stops in front of an obstacle on its path. When the path stays blocked for 1 s, the robot plans a new path around the laser hits, and tries again each second while it stays blocked. These plans do not reset the map failure rules: a robot that makes no progress for `SecsToFail` replans, and fails after `NumTimesToReplan` such replans.
 

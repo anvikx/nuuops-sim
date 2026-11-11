@@ -25,6 +25,7 @@ from nuuops_sim.service.robot_sensors import RobotSensors
 from nuuops_sim.service.robot_telemetry_source import RobotTelemetrySource
 from nuuops_sim.service.static_map_ray_caster import StaticMapRayCaster
 from nuuops_sim.service.stopping_distance_model import StoppingDistanceModel
+from nuuops_sim.service.wander_goal_picker import WanderGoalPicker
 
 __all__ = [
     "MANUAL_SPEED_RATIO",
@@ -55,5 +56,6 @@ __all__ = [
     "RobotTelemetrySource",
     "StaticMapRayCaster",
     "StoppingDistanceModel",
+    "WanderGoalPicker",
     "rules_from_profile",
 ]
