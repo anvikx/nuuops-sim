@@ -3,6 +3,7 @@ import math
 from nuuops_sim.model import MoveTask, Pose, Twist
 from nuuops_sim.service.navigation_rules import NavigationRules
 from nuuops_sim.service.obstacle_speed_limiter import ObstacleSpeedLimiter
+from nuuops_sim.service.tick_braking import tick_braking_speed
 
 # A float sum of ticks such as 0.1 ten times lands a hair off the hold time.
 TIME_TOLERANCE_S = 1e-9
@@ -41,7 +42,7 @@ class MoveRun:
             return Twist(0.0, 0.0)
 
         obstacle_room_mm = self._limiter.travel_limit_mm(STRAIGHT_AHEAD_DEG)
-        obstacle_speed_mm_s = self._stop_speed_mm_s(obstacle_room_mm, dt_s)
+        obstacle_speed_mm_s = tick_braking_speed(obstacle_room_mm, self._deceleration_mm_s2, dt_s)
         if obstacle_speed_mm_s <= self._rules.rest_linear_mm_s:
             self._blocked_s += dt_s
             return Twist(0.0, 0.0)
@@ -49,27 +50,13 @@ class MoveRun:
         self._blocked_s = 0.0
         speed_mm_s = min(
             self._rules.task_move_speed_mm_s,
-            self._stop_speed_mm_s(self._remaining_mm(pose), dt_s),
+            tick_braking_speed(self._remaining_mm(pose), self._deceleration_mm_s2, dt_s),
             obstacle_speed_mm_s,
         )
         return Twist(speed_mm_s, 0.0)
 
     def is_done(self, pose: Pose) -> bool:
         return self._remaining_mm(pose) <= self._rules.arrival_position_tolerance_mm
-
-    def _stop_speed_mm_s(self, room_mm: float, dt_s: float) -> float:
-        """Highest speed that drives one more tick and still stops inside room_mm.
-
-        The command acts for a full tick before the next one can brake, so the plain braking
-        curve sqrt(2 a d) overshoots by up to one tick of travel. This solves
-        v dt + v^2 / 2a = room for v.
-        """
-        if math.isinf(room_mm):
-            return math.inf
-
-        deceleration_mm_s2 = self._deceleration_mm_s2
-        root = math.sqrt(dt_s * dt_s + 2.0 * max(0.0, room_mm) / deceleration_mm_s2)
-        return deceleration_mm_s2 * (root - dt_s)
 
     def _remaining_mm(self, pose: Pose) -> float:
         heading_rad = math.radians(self._start.heading_deg)

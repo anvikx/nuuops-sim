@@ -18,11 +18,12 @@ from nuuops_sim.event import (
     TaskFailed,
     TaskStarted,
 )
-from nuuops_sim.model import DeltaHeadingTask, MoveTask, RobotActivity, SetHeadingTask
+from nuuops_sim.model import DeltaHeadingTask, MoveTask, RobotActivity, SetHeadingTask, wrap_deg
 
 TASK_LIMIT_S = 20.0
 HALF_LENGTH_MM = SPEC.footprint_length_mm / 2
 STARTED_TYPES = [TaskAccepted, TaskStarted]
+END_ERROR_SEEDS = range(20)
 
 
 def run_task(rig: NavigationRig, task) -> None:
@@ -65,6 +66,27 @@ def test_set_heading_turns_to_the_map_heading() -> None:
     pose = rig.engine.true_pose()
     assert abs(pose.heading_deg - 90.0) <= RULES.arrival_heading_tolerance_deg
     assert pose.distance_to(START) < 1.0
+
+
+def _end_heading_error_deg(seed: int) -> float:
+    rig = make_rig(seed=seed)
+    run_task(rig, SetHeadingTask("setHeading 90", 90))
+    return wrap_deg(rig.engine.true_pose().heading_deg - 90.0)
+
+
+def test_turn_ends_at_a_random_heading_inside_the_tolerance() -> None:
+    # A real robot does not stop on the exact heading. The error falls on both sides of the
+    # target, not always at the near edge of the tolerance.
+    tolerance_deg = RULES.arrival_heading_tolerance_deg
+    errors_deg = [_end_heading_error_deg(seed) for seed in END_ERROR_SEEDS]
+
+    assert all(abs(error_deg) <= tolerance_deg for error_deg in errors_deg)
+    assert min(errors_deg) < -tolerance_deg / 2
+    assert max(errors_deg) > tolerance_deg / 2
+
+
+def test_same_seed_gives_the_same_end_heading() -> None:
+    assert _end_heading_error_deg(3) == _end_heading_error_deg(3)
 
 
 def test_delta_heading_turns_clockwise_for_a_negative_angle() -> None:

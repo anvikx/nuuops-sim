@@ -45,13 +45,13 @@ CLEAR_DRIVE_TO_FAR_S = 20.0
 LONG_DRIVE_LIMIT_S = 40.0
 
 
-def make_rig(extra_segments_mm=None) -> NavigationRig:
+def make_rig(extra_segments_mm=None, seed: int = 0) -> NavigationRig:
     segments_mm = corridor_segments_mm()
     if extra_segments_mm is not None:
         segments_mm = np.vstack([segments_mm, extra_segments_mm])
     engine = KinematicSimEngine(START)
     sensors = EngineSensorPort(engine, lambda _name, pose: scan_segments(pose, LASER, segments_mm))
-    return NavigationRig(corridor_world(), engine, SPEC, sensors)
+    return NavigationRig(corridor_world(), engine, SPEC, sensors, seed=seed)
 
 
 def types(rig: NavigationRig) -> list[type]:

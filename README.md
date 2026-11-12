@@ -203,6 +203,8 @@ The robot sends `Will do task move 1000`, then `Doing task move 1000`, and at th
 
 `move` uses the values of the robot task list from the profile: 400 mm/s, 200 mm front clearance and 50 mm side clearance. It does not drive around an obstacle. It stops at the front clearance, waits 2 s (`task_blocked_fail_s`) and fails with `Failed doing task move 1000`.
 
+A turn does not stop on the exact heading, as a real robot does not. It ends at a random error inside the map `GoalAngleTol`, on either side of the target. The run seed sets the draws, so a run with the same seed ends on the same headings. The uniform spread is assumed, no robot reading gives it.
+
 An unknown task or a bad value gives two lines, for example `CommandError: doTask zz` and `CommandErrorDescription: There was no task with name zz`.
 
 ## Scenarios

@@ -1,3 +1,5 @@
+from numpy.random import Generator  # noqa: TID251 (type only, the stream comes from SeedSource)
+
 from nuuops_sim.app.planned_path_view import PlannedPathView
 from nuuops_sim.app.robot_parts import RobotParts
 from nuuops_sim.config import RobotProfile
@@ -168,7 +170,7 @@ class RobotBuilder:
                 self._stopping_model(profile, body_spec),
                 FootprintSweep(body_spec, _side_clearance(profile)),
             ),
-            _task_driver(profile, body_spec, sensors, rules),
+            _task_driver(profile, body_spec, sensors, rules, self._seeds.random_for("task")),
             body,
             sensors,
             rules,
@@ -202,6 +204,7 @@ def _task_driver(
     body_spec: RobotBodySpec,
     sensors: RobotSensors,
     rules: NavigationRules,
+    random_stream: Generator,
 ) -> TaskDriver:
     # The task list gives only a front clearance, so the speed padding is taken as 0 (assumed).
     stopping_model = StoppingDistanceModel(
@@ -219,7 +222,7 @@ def _task_driver(
         stopping_model,
         side_clearance_mm=profile.task_side_clearance_mm.require("task_side_clearance_mm"),
     )
-    return TaskDriver(rules, limiter, body_spec.linear_deceleration_mm_s2)
+    return TaskDriver(rules, limiter, body_spec.linear_deceleration_mm_s2, random_stream)
 
 
 def _temperature_model(

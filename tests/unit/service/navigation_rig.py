@@ -3,6 +3,7 @@ from collections.abc import Callable
 from nuuops_sim.event import NavigationEvent, NavigationEventListener
 from nuuops_sim.model import RobotBodySpec
 from nuuops_sim.port import SensorPort, SimEnginePort
+from nuuops_sim.runtime import SeedSource
 from nuuops_sim.service import (
     FootprintSweep,
     GlobalPlanner,
@@ -64,14 +65,17 @@ class NavigationRig:
     after_engine stands for the sensor step: it gets dt_s and the stamp in microseconds.
     """
 
-    def __init__(
+    # Four parts of the scene, and three optional settings that are keyword only.
+    def __init__(  # noqa: PLR0913
         self,
         world,
         engine: SimEnginePort,
         spec: RobotBodySpec,
         sensors: SensorPort,
+        *,
         after_engine: Callable[[float, int], None] | None = None,
         rules: NavigationRules = RULES,
+        seed: int = 0,
     ) -> None:
         self.engine = engine
         self.sensors = sensors
@@ -103,7 +107,7 @@ class NavigationRig:
         self.controller = NavigationController(
             self.planner,
             follower,
-            self._task_driver(spec, sensors, rules),
+            self._task_driver(spec, sensors, rules, seed),
             self.body,
             sensors,
             rules,
@@ -112,7 +116,7 @@ class NavigationRig:
         self.controller.add_listener(self.listener)
 
     def _task_driver(
-        self, spec: RobotBodySpec, sensors: SensorPort, rules: NavigationRules
+        self, spec: RobotBodySpec, sensors: SensorPort, rules: NavigationRules, seed: int
     ) -> TaskDriver:
         # The task list gives a front clearance only, so the padding is 0.
         stopping = StoppingDistanceModel(
@@ -126,7 +130,9 @@ class NavigationRig:
         limiter = ObstacleSpeedLimiter(
             spec, sensors, self.laser_names, stopping, side_clearance_mm=TASK_SIDE_CLEARANCE_MM
         )
-        return TaskDriver(rules, limiter, spec.linear_deceleration_mm_s2)
+        return TaskDriver(
+            rules, limiter, spec.linear_deceleration_mm_s2, SeedSource(seed).random_for("task")
+        )
 
     @property
     def stamp_us(self) -> int:
