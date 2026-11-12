@@ -29,6 +29,7 @@ from nuuops_sim.service import (
     RobotBody,
     RobotSensors,
     RobotTelemetrySource,
+    RobotTemperatureModel,
     SpeedRamp,
     StaticMapRayCaster,
     StoppingDistanceModel,
@@ -80,6 +81,7 @@ class RobotBuilder:
             battery,
             docking,
             EnvironmentModel(self._seeds.random_for("environment")),
+            temperature=_temperature_model(profile, body_spec),
         )
         manual_driver = (
             None
@@ -188,6 +190,20 @@ def _side_clearance(profile: RobotProfile) -> SpeedRamp:
         profile.side_clearance_at_fast_speed_mm.require("side_clearance_at_fast_speed"),
         profile.slow_speed_mm_s.require("slow_speed"),
         profile.fast_speed_mm_s.require("fast_speed"),
+    )
+
+
+def _temperature_model(
+    profile: RobotProfile, body_spec: RobotBodySpec
+) -> RobotTemperatureModel | None:
+    idle_deg_c = profile.idle_temperature_deg_c.value
+    if idle_deg_c is None:
+        return None
+    return RobotTemperatureModel(
+        idle_deg_c,
+        profile.drive_temperature_rise_deg_c.require("drive_temperature_rise"),
+        profile.temperature_time_constant_s.require("temperature_time_constant"),
+        body_spec.max_linear_velocity_mm_s,
     )
 
 

@@ -24,6 +24,7 @@ from nuuops_sim.service.planned_path import PlannedPath
 from nuuops_sim.service.robot_body import RobotBody
 from nuuops_sim.service.robot_sensors import RobotSensors
 from nuuops_sim.service.robot_telemetry_source import RobotTelemetrySource
+from nuuops_sim.service.robot_temperature_model import RobotTemperatureModel
 from nuuops_sim.service.speed_ramp import SpeedRamp
 from nuuops_sim.service.static_map_ray_caster import StaticMapRayCaster
 from nuuops_sim.service.stopping_distance_model import StoppingDistanceModel
@@ -57,6 +58,7 @@ __all__ = [
     "RobotBody",
     "RobotSensors",
     "RobotTelemetrySource",
+    "RobotTemperatureModel",
     "SpeedRamp",
     "StaticMapRayCaster",
     "StoppingDistanceModel",

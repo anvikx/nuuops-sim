@@ -5,6 +5,7 @@ from nuuops_sim.config.non_negative_sourced_float import NonNegativeSourcedFloat
 from nuuops_sim.config.positive_sourced_float import PositiveSourcedFloat
 from nuuops_sim.config.positive_sourced_int import PositiveSourcedInt
 from nuuops_sim.config.sourced_bool import SourcedBool
+from nuuops_sim.config.sourced_float import SourcedFloat
 from nuuops_sim.config.strict_model_config import STRICT_MODEL_CONFIG
 from nuuops_sim.model.laser_spec import LaserSpec
 from nuuops_sim.model.robot_body_spec import RobotBodySpec
@@ -52,6 +53,10 @@ class RobotProfile(BaseModel):
     docking_angular_velocity_deg_s: PositiveSourcedFloat
     battery_capacity_wh: PositiveSourcedFloat
     low_charge_warning_percent: NonNegativeSourcedFloat
+    # Not required: unknown gives no reading, as on a robot without the sensor.
+    idle_temperature_deg_c: SourcedFloat
+    drive_temperature_rise_deg_c: NonNegativeSourcedFloat
+    temperature_time_constant_s: PositiveSourcedFloat
     lasers: tuple[LaserProfile, ...] = Field(min_length=1)
 
     def laser_specs(self) -> tuple[LaserSpec, ...]:

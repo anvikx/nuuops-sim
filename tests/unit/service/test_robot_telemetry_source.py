@@ -23,6 +23,7 @@ from nuuops_sim.service import (
     DockingController,
     EnvironmentModel,
     RobotTelemetrySource,
+    RobotTemperatureModel,
 )
 
 LASER = make_laser()
@@ -32,8 +33,14 @@ SPEC = RobotBodySpec(
 DOCK = Dock("Dock1", Pose(4000.0, 0.0, 0.0))
 
 
+# The value Nuusku sent in its ARCL status on 2026-11-12.
+IDLE_TEMPERATURE_DEG_C = 34.0
+
+
 class Setup:
-    def __init__(self, seed: int = 1) -> None:
+    def __init__(
+        self, seed: int = 1, idle_temperature_deg_c: float | None = IDLE_TEMPERATURE_DEG_C
+    ) -> None:
         segments_mm = corridor_segments_mm()
         engine = KinematicSimEngine(START)
         sensors = EngineSensorPort(
@@ -47,6 +54,13 @@ class Setup:
             self.rig.controller, (DOCK,), self.battery, lambda: self.rig.stamp_us
         )
         self.environment = EnvironmentModel(SeedSource(seed).random_for("environment"))
+        self.temperature = (
+            None
+            if idle_temperature_deg_c is None
+            else RobotTemperatureModel(
+                idle_temperature_deg_c, 8.0, 600.0, SPEC.max_linear_velocity_mm_s
+            )
+        )
         self.source = RobotTelemetrySource(
             self.rig.controller,
             self.rig.body,
@@ -54,6 +68,7 @@ class Setup:
             self.battery,
             self.docking,
             self.environment,
+            temperature=self.temperature,
         )
         self.source.step(0.0)
 
@@ -81,8 +96,28 @@ def test_snapshot_fields_come_from_their_sources() -> None:
     assert snapshot.docking_state is DockingState.UNDOCKED
     assert snapshot.forced_docking_state is ForcedDockingState.UNFORCED
     assert snapshot.charge_state is ChargeState.NOT_CHARGING
-    assert snapshot.temperature_deg_c is None
+    assert setup.temperature is not None
+    assert snapshot.temperature_deg_c == setup.temperature.temperature_deg_c
     assert snapshot.is_environment_write_stopped is False
+
+
+def test_unknown_temperature_gives_no_reading() -> None:
+    # ARCL then sends -127, as a robot without a temperature sensor does.
+    assert Setup(idle_temperature_deg_c=None).source.snapshot().temperature_deg_c is None
+
+
+def test_driving_warms_the_robot_and_parking_does_not() -> None:
+    parked = Setup()
+    driving = Setup()
+    driving.rig.controller.go_to_goal("Near")
+
+    parked.rig.run_for(3.0)
+    driving.rig.run_for(3.0)
+
+    assert parked.source.snapshot().temperature_deg_c == IDLE_TEMPERATURE_DEG_C
+    driving_deg_c = driving.source.snapshot().temperature_deg_c
+    assert driving_deg_c is not None
+    assert driving_deg_c > IDLE_TEMPERATURE_DEG_C
 
 
 def test_snapshot_reports_a_pressed_e_stop_and_stopped_write() -> None:
@@ -139,6 +174,7 @@ def test_snapshot_before_the_first_step_is_an_error() -> None:
         setup.battery,
         setup.docking,
         setup.environment,
+        temperature=setup.temperature,
     )
 
     with pytest.raises(RuntimeError, match="before the first step"):

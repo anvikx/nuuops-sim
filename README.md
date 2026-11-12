@@ -34,7 +34,7 @@ The simulator loads a real MobilePlanner map, plans and follows paths, simulates
 * 2D lasers ray cast in IR-SIM with seeded range noise, and a localization score that compares the scan with the map.
 * People that walk between points with a social force model (pysocialforce).
 * Boxes and carts that a scenario or the control API adds and removes during a run.
-* Docking, battery and environment sensor models.
+* Docking, battery, robot temperature and environment sensor models. The robot temperature warms with speed and cools back to idle when parked.
 * Scripted scenarios with commands, scheduled faults and checks on the ARCL output, for self tests without NuuOps.
 * Fault injection: E-stop, blocked goal, failed drive, blind laser, forced localization score, and ARCL connection faults (delay, drop, reorder, disconnect).
 * An optional HTTP control API to pause, step, stop, inject faults, add or remove obstacles and read the run log.

@@ -33,6 +33,10 @@ def test_shipped_profile_loads_with_robot_values() -> None:
     assert profile.max_reverse_velocity_mm_s.value == 210
     assert profile.max_reverse_velocity_mm_s.source == "from_robot"
     assert profile.wheel_base_mm.value is None
+    assert profile.idle_temperature_deg_c.value == 34
+    assert profile.idle_temperature_deg_c.source == "from_robot"
+    assert profile.drive_temperature_rise_deg_c.source == "assumed"
+    assert profile.temperature_time_constant_s.source == "assumed"
     assert profile.wheel_base_mm.source == "unknown"
     assert [laser.name for laser in profile.lasers] == ["Laser_1", "Laser_2"]
 

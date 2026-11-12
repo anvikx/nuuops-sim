@@ -4,6 +4,7 @@ from nuuops_sim.service.battery_model import BatteryModel
 from nuuops_sim.service.docking_controller import DockingController
 from nuuops_sim.service.environment_model import EnvironmentModel
 from nuuops_sim.service.navigation_controller import NavigationController
+from nuuops_sim.service.robot_temperature_model import RobotTemperatureModel
 
 
 class RobotTelemetrySource(TelemetryPort):
@@ -15,7 +16,8 @@ class RobotTelemetrySource(TelemetryPort):
     Call step() once after the sensor prime, as step(0.0), before the first snapshot().
     """
 
-    def __init__(
+    # Six robot parts, and the temperature model that is None when the profile has no value.
+    def __init__(  # noqa: PLR0913
         self,
         navigation: NavigationController,
         body: BodyPort,
@@ -23,6 +25,8 @@ class RobotTelemetrySource(TelemetryPort):
         battery: BatteryModel,
         docking: DockingController,
         environment: EnvironmentModel,
+        *,
+        temperature: RobotTemperatureModel | None,
     ) -> None:
         self._navigation = navigation
         self._body = body
@@ -30,14 +34,17 @@ class RobotTelemetrySource(TelemetryPort):
         self._battery = battery
         self._docking = docking
         self._environment = environment
+        self._temperature = temperature
         self._previous_distance_mm = body.odometry().distance_mm
         self._reading: EnvironmentReading | None = None
 
     def step(self, dt_s: float) -> None:
-        """Tick step after the sensors: battery from the distance driven, then environment."""
-        distance_mm = self._body.odometry().distance_mm
-        self._battery.step(dt_s, distance_mm - self._previous_distance_mm)
-        self._previous_distance_mm = distance_mm
+        """Tick step after the sensors: battery and temperature from the drive, then environment."""
+        odometry = self._body.odometry()
+        self._battery.step(dt_s, odometry.distance_mm - self._previous_distance_mm)
+        self._previous_distance_mm = odometry.distance_mm
+        if self._temperature is not None:
+            self._temperature.step(dt_s, odometry.twist.linear_mm_s)
         self._environment.step(dt_s)
         # The localization pose is in map frame. Odometry pose starts at the origin instead.
         self._reading = self._environment.read(self._sensors.localization().pose)
@@ -53,8 +60,9 @@ class RobotTelemetrySource(TelemetryPort):
             velocity=self._body.odometry().twist,
             localization_score=localization.score,
             state_of_charge_percent=self._battery.state_of_charge_percent,
-            # No robot temperature source exists, ARCL then sends -127.
-            temperature_deg_c=None,
+            temperature_deg_c=(
+                None if self._temperature is None else self._temperature.temperature_deg_c
+            ),
             docking_state=self._docking.docking_state,
             forced_docking_state=self._docking.forced_docking_state,
             charge_state=self._docking.charge_state,

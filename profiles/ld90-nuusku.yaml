@@ -76,6 +76,13 @@ docking_angular_velocity_deg_s: {source: map, parameter: "Docking/RotationalSpee
 # Capacity is not in the map. Warning level is Parent="Robot config" LowStateOfChargeWarning, map:1372.
 battery_capacity_wh: {value: null, source: unknown}
 low_charge_warning_percent: {source: map, parameter: "Robot config/LowStateOfChargeWarning"}
+# ARCL status Temperature (whole degrees). The sim warms toward idle + rise at max speed, with a
+# first order lag, and cools back to idle when parked. idle null with source unknown sends -127,
+# the no reading value. Idle: Nuusku read 34 on 2026-11-12, robot state at that reading not logged.
+idle_temperature_deg_c: {value: 34, source: from_robot}
+# Assumed: placeholders until a logged drive gives the warm up curve.
+drive_temperature_rise_deg_c: {value: 8, source: assumed}
+temperature_time_constant_s: {value: 600, source: assumed}
 
 # Mounts: map Parent=Laser_1 / Laser_2 (LaserX/Y/Th, map:694-696 and map:734-736).
 # Beam count, range and scan rate are not in the map. User decision 2026-11-09: vendor nominal
