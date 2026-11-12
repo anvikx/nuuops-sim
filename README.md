@@ -131,6 +131,7 @@ uv run nuuops-sim [options]
 | --- | --- | --- |
 | `--scenario PATH` | `<root>/scenarios/idle.yaml` | Scenario YAML file. |
 | `--mode {real_time,free_run}` | `real_time` | `real_time` paces ticks to the wall clock. `free_run` runs ticks as fast as possible. |
+| `--log-level LEVEL` | `INFO` | Sim log lines on stderr. `INFO` shows ARCL connects, commands and robot events. `DEBUG` adds status polls and replies. Libraries stay at `WARNING`. |
 | `--arcl-host HOST` | `127.0.0.1` | ARCL listen address. |
 | `--arcl-port PORT` | `7171` | ARCL listen port. |
 | `--run-log PATH` | `runs/<scenario>.jsonl` | Run log file. |

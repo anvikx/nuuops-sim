@@ -1,3 +1,6 @@
+import logging
+
+import pytest
 from arcl_rig import PASSWORD, QueueSink, run_scenario, started_server
 
 from nuuops_sim.protocol import ArclSessionEnd, StopCommand
@@ -107,3 +110,48 @@ def test_commands_from_two_clients_carry_distinct_session_ids() -> None:
             assert all(isinstance(command, StopCommand) for _, command in received)
 
     run_scenario(scenario)
+
+
+SERVER_LOGGER = "nuuops_sim.protocol.arcl_server"
+
+
+def test_client_connect_and_end_are_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger=SERVER_LOGGER)
+
+    async def scenario() -> None:
+        async with started_server() as rig:
+            client = await rig.connect_logged_in()
+            client.writer.close()
+            await rig.ends.get()
+
+    run_scenario(scenario)
+
+    assert (SERVER_LOGGER, logging.INFO, "ARCL arcl-1 connected") in caplog.record_tuples
+    assert (
+        SERVER_LOGGER,
+        logging.INFO,
+        "ARCL arcl-1 ended: client_disconnected",
+    ) in caplog.record_tuples
+
+
+def test_error_reply_is_a_warning_and_other_replies_are_debug(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG, logger=SERVER_LOGGER)
+
+    async def scenario() -> None:
+        async with started_server() as rig:
+            client = await rig.connect_logged_in()
+            rig.server.send_to("arcl-1", "Unknown command bogus")
+            rig.server.send_to("arcl-1", "Status: Stopped")
+            rig.server.flush(0)
+            await client.read_lines(2)
+
+    run_scenario(scenario)
+
+    assert (
+        SERVER_LOGGER,
+        logging.WARNING,
+        "ARCL arcl-1 > Unknown command bogus",
+    ) in caplog.record_tuples
+    assert (SERVER_LOGGER, logging.DEBUG, "ARCL arcl-1 > Status: Stopped") in caplog.record_tuples

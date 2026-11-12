@@ -1,4 +1,5 @@
 import asyncio
+import logging
 
 from nuuops_sim.protocol import arcl_line_prefixes, command_words
 from nuuops_sim.protocol.arcl_command_parser import ArclCommandParser
@@ -7,6 +8,8 @@ from nuuops_sim.protocol.arcl_line_reader import DEFAULT_MAX_LINE_LENGTH_BYTES, 
 from nuuops_sim.protocol.arcl_line_writer import ArclLineWriter
 from nuuops_sim.protocol.arcl_session_end import ArclSessionEnd
 from nuuops_sim.protocol.line_too_long_error import LineTooLongError
+
+_LOG = logging.getLogger(__name__)
 
 _COMMAND_LIST_LINES = tuple(
     f"{arcl_line_prefixes.COMMAND_LIST_ENTRY} {word}" for word in command_words.ALL
@@ -104,6 +107,15 @@ class ArclSession:
             if line is None:
                 return self._disconnect_reason()
 
+            _LOG.log(_command_log_level(line), "ARCL %s < %s", self.session_id, line)
+
             # Unknown, malformed and empty lines go to the sink too. The tick loop answers
             # them, so every reply is ordered by virtual time with the other output.
             self._command_sink.submit(self.session_id, self._parser.parse(line))
+
+
+def _command_log_level(line: str) -> int:
+    """Polls log at DEBUG, so INFO shows the commands that change the robot."""
+    words = line.split(maxsplit=1)
+    is_query = bool(words) and words[0].lower() in command_words.QUERIES
+    return logging.DEBUG if is_query else logging.INFO

@@ -33,3 +33,15 @@ ALL = (
     ONE_LINE_STATUS,
     MAP_OBJECT_INFO,
 )
+
+# Read only queries. A client polls them many times a second, so they log at DEBUG.
+QUERIES = (
+    STATUS,
+    GET_GOALS,
+    GET_ROUTES,
+    QUERY_MOTORS,
+    QUERY_DOCK_STATUS,
+    GET_FAULTS,
+    ONE_LINE_STATUS,
+    MAP_OBJECT_INFO,
+)

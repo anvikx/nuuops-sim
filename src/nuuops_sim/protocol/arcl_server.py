@@ -1,7 +1,9 @@
 import asyncio
+import logging
 from collections.abc import Callable
 
 from nuuops_sim.port.arcl_fault_target import ArclFaultTarget
+from nuuops_sim.protocol import arcl_line_prefixes
 from nuuops_sim.protocol.arcl_command_sink import ArclCommandSink
 from nuuops_sim.protocol.arcl_line_listener import ArclLineListener
 from nuuops_sim.protocol.arcl_outbox import ArclOutbox
@@ -10,6 +12,12 @@ from nuuops_sim.protocol.arcl_session_end import ArclSessionEnd
 
 DEFAULT_ARCL_PORT = 7171
 _SESSION_ID_PREFIX = "arcl-"
+_ERROR_REPLY_PREFIXES = (
+    arcl_line_prefixes.UNKNOWN_COMMAND,
+    arcl_line_prefixes.COMMAND_ERROR_DESCRIPTION,
+)
+
+_LOG = logging.getLogger(__name__)
 
 SessionEndCallback = Callable[[str, ArclSessionEnd], None]
 
@@ -95,6 +103,7 @@ class ArclServer(ArclFaultTarget):
             if session is None or not session.send_line(line.text):
                 continue
 
+            _LOG.log(_reply_log_level(line.text), "ARCL %s > %s", line.session_id, line.text)
             for listener in self._line_listeners:
                 listener.on_line_sent(now_us, line.session_id, line.text)
 
@@ -117,6 +126,7 @@ class ArclServer(ArclFaultTarget):
         session_id = f"{_SESSION_ID_PREFIX}{self._accepted_session_count}"
         session = ArclSession(session_id, self._password, reader, writer, self._command_sink)
         self._sessions_by_id[session_id] = session
+        _LOG.info("ARCL %s connected", session_id)
         self._tasks_by_session_id[session_id] = asyncio.create_task(self._serve(session))
 
     async def _serve(self, session: ArclSession) -> None:
@@ -126,5 +136,11 @@ class ArclServer(ArclFaultTarget):
             self._sessions_by_id.pop(session.session_id, None)
             self._tasks_by_session_id.pop(session.session_id, None)
 
+        _LOG.info("ARCL %s ended: %s", session.session_id, session_end.value)
         if self._on_session_end is not None:
             self._on_session_end(session.session_id, session_end)
+
+
+def _reply_log_level(text: str) -> int:
+    """A rejected command is a client bug, so it shows at the default level."""
+    return logging.WARNING if text.startswith(_ERROR_REPLY_PREFIXES) else logging.DEBUG

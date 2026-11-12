@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -219,3 +220,32 @@ def test_empty_password_is_rejected() -> None:
             ArclSession(SESSION_ID, "", reader, None, QueueSink())  # type: ignore[arg-type]
 
     run_scenario(scenario)
+
+
+SESSION_LOGGER = "nuuops_sim.protocol.arcl_session"
+
+
+def _log_command(caplog: pytest.LogCaptureFixture, line: bytes) -> None:
+    caplog.set_level(logging.DEBUG, logger=SESSION_LOGGER)
+
+    async def scenario() -> None:
+        async with connected() as harness:
+            await harness.log_in()
+            harness.client_writer.write(line)
+            await harness.sink.received.get()
+
+    run_scenario(scenario)
+
+
+def test_command_line_is_logged_and_the_password_is_not(caplog: pytest.LogCaptureFixture) -> None:
+    _log_command(caplog, b"goto Stage\r\n")
+
+    assert (SESSION_LOGGER, logging.INFO, "ARCL session-1 < goto Stage") in caplog.record_tuples
+    assert PASSWORD not in caplog.text
+
+
+def test_status_poll_is_logged_at_debug(caplog: pytest.LogCaptureFixture) -> None:
+    # A client polls status many times a second, at INFO it hides the commands that move.
+    _log_command(caplog, b"oneLineStatus\r\n")
+
+    assert (SESSION_LOGGER, logging.DEBUG, "ARCL session-1 < oneLineStatus") in caplog.record_tuples

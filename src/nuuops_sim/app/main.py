@@ -30,7 +30,11 @@ DEFAULT_MQTT_CA_PATH = Path("docker") / "mqtt" / "secrets" / "ca.crt"
 DEFAULT_ARCL_HOST = "127.0.0.1"
 EXIT_CODE_INTERRUPTED = 130
 EXIT_CODE_BAD_INPUT = 2
-LOG_FORMAT = "%(levelname)s %(name)s: %(message)s"
+LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+# The level applies to the sim loggers only. Libraries stay at WARNING, at INFO they flood.
+SIM_LOGGER_NAME = "nuuops_sim"
+LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
+DEFAULT_LOG_LEVEL = "INFO"
 # Relative to --root. No checks, so the robot waits for NuuOps until the sim is stopped.
 DEFAULT_SCENARIO_PATH = Path("scenarios") / "idle.yaml"
 SECONDS_PER_MINUTE = 60
@@ -53,6 +57,13 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "--scenario", type=Path, default=None, help=f"default: <root>/{DEFAULT_SCENARIO_PATH}"
     )
     parser.add_argument("--mode", type=RunMode, choices=list(RunMode), default=RunMode.REAL_TIME)
+    parser.add_argument(
+        "--log-level",
+        type=str.upper,
+        choices=LOG_LEVELS,
+        default=DEFAULT_LOG_LEVEL,
+        help="sim log lines on stderr. DEBUG adds status polls and replies",
+    )
     parser.add_argument("--arcl-host", default=DEFAULT_ARCL_HOST)
     parser.add_argument("--arcl-port", type=int, default=DEFAULT_ARCL_PORT)
     parser.add_argument("--run-log", type=Path, default=None, help="default: runs/<scenario>.jsonl")
@@ -133,6 +144,7 @@ def _reset_logging() -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     _reset_logging()
     args = _parse_args(argv)
+    logging.getLogger(SIM_LOGGER_NAME).setLevel(args.log_level)
     try:
         mqtt_settings = _mqtt_settings(args)
     except ValueError as error:

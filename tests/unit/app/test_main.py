@@ -50,6 +50,36 @@ def test_main_undoes_the_debug_root_logger_of_pysocialforce(
     assert pysocialforce_handler not in restored_root_logger.handlers
 
 
+@pytest.fixture
+def restored_sim_logger():
+    sim_logger = logging.getLogger("nuuops_sim")
+    saved_level = sim_logger.level
+    yield sim_logger
+    sim_logger.setLevel(saved_level)
+
+
+@pytest.mark.parametrize(
+    ("extra_arguments", "expected_level"),
+    [([], logging.INFO), (["--log-level", "debug"], logging.DEBUG)],
+)
+def test_log_level_streams_sim_logs_and_keeps_libraries_quiet(
+    tmp_path: Path,
+    restored_root_logger: logging.Logger,
+    restored_sim_logger: logging.Logger,
+    extra_arguments: list[str],
+    expected_level: int,
+) -> None:
+    main(["--scenario", str(tmp_path / "absent.yaml"), *extra_arguments])
+
+    assert restored_sim_logger.level == expected_level
+    assert restored_root_logger.level == logging.WARNING
+
+
+def test_bad_log_level_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit):
+        main(["--scenario", str(tmp_path / "absent.yaml"), "--log-level", "loud"])
+
+
 def _recorder_of(seen_options: list[SimOptions]) -> type:
     """Stands in for SimApplication: keeps the options and fails start like a missing file."""
 
