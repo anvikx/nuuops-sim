@@ -28,6 +28,7 @@ from nuuops_sim.service.robot_temperature_model import RobotTemperatureModel
 from nuuops_sim.service.speed_ramp import SpeedRamp
 from nuuops_sim.service.static_map_ray_caster import StaticMapRayCaster
 from nuuops_sim.service.stopping_distance_model import StoppingDistanceModel
+from nuuops_sim.service.task_driver import TaskDriver
 from nuuops_sim.service.wander_goal_picker import WanderGoalPicker
 
 __all__ = [
@@ -62,6 +63,7 @@ __all__ = [
     "SpeedRamp",
     "StaticMapRayCaster",
     "StoppingDistanceModel",
+    "TaskDriver",
     "WanderGoalPicker",
     "rules_from_profile",
 ]

@@ -10,11 +10,13 @@ from nuuops_sim.service import (
     NavigationController,
     NavigationPlanner,
     NavigationRules,
+    ObstacleSpeedLimiter,
     OccupancyGrid,
     PathFollower,
     RobotBody,
     SpeedRamp,
     StoppingDistanceModel,
+    TaskDriver,
 )
 
 TICK_S = 0.1
@@ -28,6 +30,8 @@ FAST_SPEED_MM_S = 800.0
 INFLATION_RADIUS_MM = 348.0
 SIDE_CLEARANCE_SLOW_MM = 50.0
 SIDE_CLEARANCE_FAST_MM = 75.0
+TASK_FRONT_CLEARANCE_MM = 200.0
+TASK_SIDE_CLEARANCE_MM = 50.0
 RULES = NavigationRules(
     arrival_position_tolerance_mm=100.0,
     arrival_heading_tolerance_deg=2.0,
@@ -38,6 +42,8 @@ RULES = NavigationRules(
     max_turn_deg_s=120.0,
     turn_deceleration_deg_s2=150.0,
     drive_command_timeout_s=WATCHDOG_TIMEOUT_S,
+    task_move_speed_mm_s=400.0,
+    task_blocked_fail_s=2.0,
 )
 
 
@@ -95,9 +101,32 @@ class NavigationRig:
             LaserHitMapper(sensors, spec.lasers),
         )
         self.controller = NavigationController(
-            self.planner, follower, self.body, sensors, rules, lambda: self.stamp_us
+            self.planner,
+            follower,
+            self._task_driver(spec, sensors, rules),
+            self.body,
+            sensors,
+            rules,
+            stamp_us_source=lambda: self.stamp_us,
         )
         self.controller.add_listener(self.listener)
+
+    def _task_driver(
+        self, spec: RobotBodySpec, sensors: SensorPort, rules: NavigationRules
+    ) -> TaskDriver:
+        # The task list gives a front clearance only, so the padding is 0.
+        stopping = StoppingDistanceModel(
+            TASK_FRONT_CLEARANCE_MM,
+            0.0,
+            0.0,
+            SLOW_SPEED_MM_S,
+            FAST_SPEED_MM_S,
+            spec.linear_deceleration_mm_s2,
+        )
+        limiter = ObstacleSpeedLimiter(
+            spec, sensors, self.laser_names, stopping, side_clearance_mm=TASK_SIDE_CLEARANCE_MM
+        )
+        return TaskDriver(rules, limiter, spec.linear_deceleration_mm_s2)
 
     @property
     def stamp_us(self) -> int:

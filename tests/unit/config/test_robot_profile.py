@@ -41,6 +41,20 @@ def test_shipped_profile_loads_with_robot_values() -> None:
     assert [laser.name for laser in profile.lasers] == ["Laser_1", "Laser_2"]
 
 
+def test_task_move_values_come_from_the_robot_task_list() -> None:
+    profile = RobotProfileLoader().load(PROFILE_PATH, MAP_CONFIG)
+
+    task_values = (
+        (profile.task_move_speed_mm_s, 400),
+        (profile.task_front_clearance_mm, 200),
+        (profile.task_side_clearance_mm, 50),
+        (profile.task_blocked_fail_s, 2),
+    )
+    for sourced, expected in task_values:
+        assert sourced.value == expected
+        assert sourced.source == "from_robot"
+
+
 def test_watchdog_timeout_is_the_assumed_half_second() -> None:
     profile = RobotProfileLoader().load(PROFILE_PATH, MAP_CONFIG)
 

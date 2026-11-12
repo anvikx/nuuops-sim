@@ -9,6 +9,7 @@ from nuuops_sim.port.telemetry_port import TelemetryPort
 from nuuops_sim.protocol.arcl_command import ArclCommand
 from nuuops_sim.protocol.arcl_line_formatter import ArclLineFormatter
 from nuuops_sim.protocol.arcl_server import ArclServer
+from nuuops_sim.protocol.do_task_command import DoTaskCommand
 from nuuops_sim.protocol.dock_command import DockCommand
 from nuuops_sim.protocol.empty_line_command import EmptyLineCommand
 from nuuops_sim.protocol.get_faults_command import GetFaultsCommand
@@ -24,11 +25,18 @@ from nuuops_sim.protocol.query_dock_status_command import QueryDockStatusCommand
 from nuuops_sim.protocol.query_motors_command import QueryMotorsCommand
 from nuuops_sim.protocol.status_command import StatusCommand
 from nuuops_sim.protocol.stop_command import StopCommand
+from nuuops_sim.protocol.task_error_command import TaskErrorCommand
 from nuuops_sim.protocol.undock_command import UndockCommand
 from nuuops_sim.protocol.unknown_command import UnknownCommand
 
 type _MotionCommand = (
-    GotoCommand | GotoPointCommand | PatrolCommand | StopCommand | DockCommand | UndockCommand
+    GotoCommand
+    | GotoPointCommand
+    | PatrolCommand
+    | StopCommand
+    | DockCommand
+    | UndockCommand
+    | DoTaskCommand
 )
 type _QueryCommand = (
     StatusCommand
@@ -48,8 +56,10 @@ _NO_STAMP_US = 0
 class ArclCommandExecutor:
     """Runs one parsed command at tick step 3 and queues its direct reply.
 
-    goto, gotoPoint, patrol, dock, undock and stop get no echo. The real robot answers them only
-    with pushed events (Going to, Stopping, Stopped, DockingState), which ArclEventRelay sends.
+    goto, gotoPoint, patrol, dock, undock, stop and doTask get no echo. The real robot answers
+    them only with pushed events (Going to, Stopping, Stopped, DockingState), which
+    ArclEventRelay sends. The doTask "Will do task" line is a direct reply on the robot, the sim
+    pushes it so it comes after the Interrupted line of a cut off activity.
     """
 
     def __init__(
@@ -75,6 +85,7 @@ class ArclCommandExecutor:
                 | StopCommand()
                 | DockCommand()
                 | UndockCommand()
+                | DoTaskCommand()
             ):
                 self._start_motion(session_id, command)
             case (
@@ -92,6 +103,12 @@ class ArclCommandExecutor:
                 self._reply(session_id, [self._formatter.unknown_command()])
             case MalformedCommand(reason=reason):
                 self._reply(session_id, [self._formatter.command_error(reason)])
+            case TaskErrorCommand(command_text=command_text, reason=reason):
+                lines = [
+                    self._formatter.task_command_error(command_text),
+                    self._formatter.command_error(reason),
+                ]
+                self._reply(session_id, lines)
             case EmptyLineCommand():
                 return
             case _:
@@ -111,6 +128,8 @@ class ArclCommandExecutor:
                 self._navigation.dock()
             case UndockCommand():
                 self._navigation.undock()
+            case DoTaskCommand(task=task):
+                self._navigation.do_task(task)
             case _:
                 assert_never(command)
 

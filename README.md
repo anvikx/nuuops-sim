@@ -176,6 +176,7 @@ Each client must send the password first. Command words are case insensitive.
 | `gotoPoint <x_mm> <y_mm> <heading_deg>` | Drive to a map point. |
 | `patrol <route>` | Drive a map route and repeat it. A name with spaces may be in double quotes. |
 | `patrolOnce <route>` | Drive a map route once. |
+| `doTask <task> <value>` | Run one task. See [doTask](#dotask). |
 | `stop` | Stop the robot. |
 | `dock` | Drive to the dock and charge. |
 | `undock` | Drive straight forward off the dock for 3 s, on the docked heading. Only a docked robot undocks. |
@@ -189,6 +190,20 @@ Each client must send the password first. Command words are case insensitive.
 | `mapObjectInfo <name>` | Details of one map object. A name with spaces may be in double quotes. |
 
 Navigation events (for example "Going to Stage", "Arrived at Stage", "Interrupted: Going to Stage") go to the connected clients.
+
+### doTask
+
+| Task | Value | Example |
+| --- | --- | --- |
+| `move` | Distance in mm, straight ahead. A whole number above 0. | `doTask move 1000` |
+| `setHeading` | Map heading in degrees, -180 to 180. | `doTask setHeading 90` |
+| `deltaHeading` | Turn in degrees, positive is counterclockwise. No limit, so 450 turns 450 degrees. | `doTask deltaHeading -30` |
+
+The robot sends `Will do task move 1000`, then `Doing task move 1000`, and at the end `Completed doing task move 1000`. A new task, `stop`, `goto` or the E-stop interrupts the task with `Interrupted: Doing task move 1000`.
+
+`move` uses the values of the robot task list from the profile: 400 mm/s, 200 mm front clearance and 50 mm side clearance. It does not drive around an obstacle. It stops at the front clearance, waits 2 s (`task_blocked_fail_s`) and fails with `Failed doing task move 1000`.
+
+An unknown task or a bad value gives two lines, for example `CommandError: doTask zz` and `CommandErrorDescription: There was no task with name zz`.
 
 ## Scenarios
 
@@ -493,6 +508,9 @@ runs/             run logs (made at run time)
 
 * Only the ARCL commands in the table above exist.
 * `mapObjectInfo` with an unknown name sends no end line.
+* `doTask` has only `move`, `setHeading` and `deltaHeading`. `move` does not check forbidden areas, and a negative distance (reverse) is refused.
+* The `Failed doing task` line is assumed. No failed task was read on the robot.
+* `Will do task` comes as an event after the `Interrupted:` line of the task it replaces. On the robot it is a direct reply to the command.
 * There is one check type, `arcl_lines_in_order`.
 * No endpoint lists the obstacles, and the run log does not record them.
 * Carts do not avoid anything. A cart can drive through the robot.

@@ -1,5 +1,6 @@
 """Closed union of parsed ARCL lines, so a session can match it exhaustively."""
 
+from nuuops_sim.protocol.do_task_command import DoTaskCommand
 from nuuops_sim.protocol.dock_command import DockCommand
 from nuuops_sim.protocol.empty_line_command import EmptyLineCommand
 from nuuops_sim.protocol.get_faults_command import GetFaultsCommand
@@ -15,6 +16,7 @@ from nuuops_sim.protocol.query_dock_status_command import QueryDockStatusCommand
 from nuuops_sim.protocol.query_motors_command import QueryMotorsCommand
 from nuuops_sim.protocol.status_command import StatusCommand
 from nuuops_sim.protocol.stop_command import StopCommand
+from nuuops_sim.protocol.task_error_command import TaskErrorCommand
 from nuuops_sim.protocol.undock_command import UndockCommand
 from nuuops_sim.protocol.unknown_command import UnknownCommand
 
@@ -25,6 +27,7 @@ type ArclCommand = (
     | StopCommand
     | DockCommand
     | UndockCommand
+    | DoTaskCommand
     | StatusCommand
     | GetGoalsCommand
     | GetRoutesCommand
@@ -35,5 +38,6 @@ type ArclCommand = (
     | MapObjectInfoCommand
     | UnknownCommand
     | MalformedCommand
+    | TaskErrorCommand
     | EmptyLineCommand
 )

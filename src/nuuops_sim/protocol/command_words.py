@@ -15,6 +15,12 @@ QUERY_DOCK_STATUS = "querydockstatus"
 GET_FAULTS = "faultsget"
 ONE_LINE_STATUS = "onelinestatus"
 MAP_OBJECT_INFO = "mapobjectinfo"
+DO_TASK = "dotask"
+
+# doTask task names, from the robot task list. Matching is case insensitive, as for commands.
+TASK_MOVE = "move"
+TASK_SET_HEADING = "setheading"
+TASK_DELTA_HEADING = "deltaheading"
 
 ALL = (
     GOTO,
@@ -32,6 +38,7 @@ ALL = (
     GET_FAULTS,
     ONE_LINE_STATUS,
     MAP_OBJECT_INFO,
+    DO_TASK,
 )
 
 # Read only queries. A client polls them many times a second, so they log at DEBUG.

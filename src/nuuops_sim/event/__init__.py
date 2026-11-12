@@ -16,6 +16,10 @@ from nuuops_sim.event.patrol_finished import PatrolFinished
 from nuuops_sim.event.patrol_started import PatrolStarted
 from nuuops_sim.event.stopped import Stopped
 from nuuops_sim.event.stopping import Stopping
+from nuuops_sim.event.task_accepted import TaskAccepted
+from nuuops_sim.event.task_completed import TaskCompleted
+from nuuops_sim.event.task_failed import TaskFailed
+from nuuops_sim.event.task_started import TaskStarted
 
 __all__ = [
     "Arrived",
@@ -36,4 +40,8 @@ __all__ = [
     "PatrolStarted",
     "Stopped",
     "Stopping",
+    "TaskAccepted",
+    "TaskCompleted",
+    "TaskFailed",
+    "TaskStarted",
 ]

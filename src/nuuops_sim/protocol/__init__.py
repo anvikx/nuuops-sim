@@ -11,6 +11,7 @@ from nuuops_sim.protocol.arcl_outbox import ArclOutbox
 from nuuops_sim.protocol.arcl_server import ArclServer
 from nuuops_sim.protocol.arcl_session import ArclSession
 from nuuops_sim.protocol.arcl_session_end import ArclSessionEnd
+from nuuops_sim.protocol.do_task_command import DoTaskCommand
 from nuuops_sim.protocol.dock_command import DockCommand
 from nuuops_sim.protocol.empty_line_command import EmptyLineCommand
 from nuuops_sim.protocol.fiware_connection import FiwareConnection
@@ -45,6 +46,7 @@ from nuuops_sim.protocol.sensor_entity_builder import SensorEntityBuilder
 from nuuops_sim.protocol.sensor_entity_writer import SensorEntityWriter
 from nuuops_sim.protocol.status_command import StatusCommand
 from nuuops_sim.protocol.stop_command import StopCommand
+from nuuops_sim.protocol.task_error_command import TaskErrorCommand
 from nuuops_sim.protocol.undock_command import UndockCommand
 from nuuops_sim.protocol.unknown_command import UnknownCommand
 
@@ -62,6 +64,7 @@ __all__ = [
     "ArclServer",
     "ArclSession",
     "ArclSessionEnd",
+    "DoTaskCommand",
     "DockCommand",
     "EmptyLineCommand",
     "FiwareConnection",
@@ -96,6 +99,7 @@ __all__ = [
     "SensorEntityWriter",
     "StatusCommand",
     "StopCommand",
+    "TaskErrorCommand",
     "UndockCommand",
     "UnknownCommand",
 ]

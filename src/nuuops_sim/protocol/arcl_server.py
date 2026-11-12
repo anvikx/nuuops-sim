@@ -15,6 +15,7 @@ _SESSION_ID_PREFIX = "arcl-"
 _ERROR_REPLY_PREFIXES = (
     arcl_line_prefixes.UNKNOWN_COMMAND,
     arcl_line_prefixes.COMMAND_ERROR_DESCRIPTION,
+    arcl_line_prefixes.COMMAND_ERROR,
 )
 
 _LOG = logging.getLogger(__name__)

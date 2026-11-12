@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
 from nuuops_sim.event import NavigationEventListener
-from nuuops_sim.model import PatrolMode, Pose, Twist
+from nuuops_sim.model import PatrolMode, Pose, RobotTask, Twist
 
 
 class NavigationPort(ABC):
@@ -27,6 +27,10 @@ class NavigationPort(ABC):
     @abstractmethod
     def drive_velocity(self, twist: Twist) -> None:
         """Direct drive (ARCL ratioDrive); cancels the current goal."""
+
+    @abstractmethod
+    def do_task(self, task: RobotTask) -> None:
+        """ARCL doTask; cancels the current goal. A refused task fails with an event."""
 
     @abstractmethod
     def stop(self) -> None:

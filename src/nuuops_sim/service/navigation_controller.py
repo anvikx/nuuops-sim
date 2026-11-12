@@ -16,8 +16,20 @@ from nuuops_sim.event import (
     PatrolStarted,
     Stopped,
     Stopping,
+    TaskAccepted,
+    TaskCompleted,
+    TaskFailed,
+    TaskStarted,
 )
-from nuuops_sim.model import EStopState, PatrolMode, Pose, RobotActivity, Twist, fault_names
+from nuuops_sim.model import (
+    EStopState,
+    PatrolMode,
+    Pose,
+    RobotActivity,
+    RobotTask,
+    Twist,
+    fault_names,
+)
 from nuuops_sim.port import BodyPort, NavigationFaultTarget, NavigationPort, SensorPort
 from nuuops_sim.service.drive_phase import DrivePhase
 from nuuops_sim.service.drive_run import DriveRun
@@ -28,6 +40,7 @@ from nuuops_sim.service.no_path_error import NoPathError
 from nuuops_sim.service.path_follower import PathFollower
 from nuuops_sim.service.patrol_run import PatrolRun
 from nuuops_sim.service.progress_timer import ProgressTimer
+from nuuops_sim.service.task_driver import TaskDriver, TaskRun
 
 US_PER_S = 1_000_000
 # A float sum of ticks such as 0.1 ten times lands a hair off the hold time.
@@ -39,6 +52,7 @@ GOAL_OCCUPIED = "goal occupied"
 GOAL_BLOCKED = "goal blocked by fault"
 DRIVE_FAILED = "drive failed by fault"
 E_STOP_PRESSED = "e-stop pressed"
+TASK_BLOCKED = "blocked"
 
 _MOVING_ACTIVITIES = frozenset(
     {
@@ -46,6 +60,7 @@ _MOVING_ACTIVITIES = frozenset(
         RobotActivity.GOING_TO_POINT,
         RobotActivity.PATROLLING,
         RobotActivity.DRIVING,
+        RobotActivity.DOING_TASK,
     }
 )
 
@@ -59,17 +74,21 @@ class NavigationController(NavigationPort, NavigationFaultTarget):
     (vault arcl_commands.md:303: "Going to point", then "Error: Cannot find path").
     """
 
-    def __init__(
+    # Six collaborators, and the stamp source that is keyword only.
+    def __init__(  # noqa: PLR0913
         self,
         planner: NavigationPlanner,
         follower: PathFollower,
+        tasks: TaskDriver,
         body: BodyPort,
         sensors: SensorPort,
         rules: NavigationRules,
+        *,
         stamp_us_source: Callable[[], int],
     ) -> None:
         self._planner = planner
         self._follower = follower
+        self._tasks = tasks
         self._body = body
         self._sensors = sensors
         self._rules = rules
@@ -81,6 +100,7 @@ class NavigationController(NavigationPort, NavigationFaultTarget):
         self._started: InterruptibleActivity | None = None
         self._run: DriveRun | None = None
         self._patrol: PatrolRun | None = None
+        self._task: TaskRun | None = None
         self._last_drive_us = 0
         self._estop_remaining_s: float | None = None
         self._blocked_goal_names: set[str] = set()
@@ -134,6 +154,18 @@ class NavigationController(NavigationPort, NavigationFaultTarget):
         )
         self._patrol = PatrolRun(route, mode)
         self._start_next_leg()
+
+    def do_task(self, task: RobotTask) -> None:
+        # Will do task comes after the Interrupted line of the task it replaces.
+        self._interrupt_current()
+        self._emit(TaskAccepted(self._stamp_us(), task.label))
+        self._begin(TaskStarted(self._stamp_us(), task.label), RobotActivity.DOING_TASK, task.label)
+        refusal = self._refusal(None)
+        if refusal is not None:
+            self._fail_task(task.label, refusal)
+            return
+
+        self._task = self._tasks.start(task, self._pose())
 
     def set_dock_handler(self, handler: Callable[[], None]) -> None:
         """Docking is a sequence of states around a normal drive, so DockingController owns it."""
@@ -214,6 +246,11 @@ class NavigationController(NavigationPort, NavigationFaultTarget):
             return
 
         self._expire_ratio_drive()
+        task = self._task
+        if task is not None:
+            self._body.command_velocity(task.twist(self._pose(), dt_s))
+            return
+
         run = self._run
         if run is None:
             return
@@ -235,6 +272,11 @@ class NavigationController(NavigationPort, NavigationFaultTarget):
             return
 
         self._finish_stop()
+        task = self._task
+        if task is not None:
+            self._judge_task(task)
+            return
+
         run = self._run
         if run is None:
             return
@@ -278,6 +320,7 @@ class NavigationController(NavigationPort, NavigationFaultTarget):
         self._started = None
         self._run = None
         self._patrol = None
+        self._task = None
         if started is not None:
             self._emit(Interrupted(self._stamp_us(), started))
 
@@ -378,6 +421,27 @@ class NavigationController(NavigationPort, NavigationFaultTarget):
             return
 
         self._emit(FailedGoingTo(self._stamp_us(), goal_name, reason))
+
+    def _fail_task(self, label: str, reason: str) -> None:
+        self._body.stop()
+        self._started = None
+        self._task = None
+        self._activity = RobotActivity.TASK_FAILED
+        self._emit(TaskFailed(self._stamp_us(), label, reason))
+
+    def _judge_task(self, task: TaskRun) -> None:
+        if task.has_failed:
+            self._fail_task(task.label, TASK_BLOCKED)
+            return
+
+        if not task.is_done(self._pose()) or not self._is_at_rest():
+            return
+
+        self._body.stop()
+        self._started = None
+        self._task = None
+        self._activity = RobotActivity.TASK_COMPLETED
+        self._emit(TaskCompleted(self._stamp_us(), task.label))
 
     def _arrive(self, run: DriveRun) -> None:
         self._body.stop()

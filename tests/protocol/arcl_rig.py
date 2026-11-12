@@ -18,6 +18,7 @@ from nuuops_sim.model.goal import Goal
 from nuuops_sim.model.patrol_mode import PatrolMode
 from nuuops_sim.model.pose import Pose
 from nuuops_sim.model.robot_activity import RobotActivity
+from nuuops_sim.model.robot_task import RobotTask
 from nuuops_sim.model.robot_telemetry import RobotTelemetry
 from nuuops_sim.model.route import Route
 from nuuops_sim.model.twist import Twist
@@ -99,6 +100,9 @@ class FakeNavigationPort(NavigationPort):
 
     def cancel(self) -> None:
         self.calls.append(("cancel", ()))
+
+    def do_task(self, task: RobotTask) -> None:
+        self.calls.append(("do_task", (task,)))
 
     def add_listener(self, listener: NavigationEventListener) -> None:
         self.listeners.append(listener)

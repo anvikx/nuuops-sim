@@ -6,10 +6,16 @@ from nuuops_sim.model import LaserScan, LaserSpec, RobotBodySpec
 
 
 class CorridorObstacleFinder:
-    """Nearest laser hit inside the strip the footprint sweeps when driving toward a bearing."""
+    """Nearest laser hit inside the strip the footprint sweeps when driving toward a bearing.
 
-    def __init__(self, body: RobotBodySpec) -> None:
-        self._half_width_mm = body.footprint_width_mm / 2.0
+    side_clearance_mm widens the strip on each side, as a doTask move keeps its side clearance.
+    """
+
+    def __init__(self, body: RobotBodySpec, *, side_clearance_mm: float = 0.0) -> None:
+        if side_clearance_mm < 0:
+            msg = f"side_clearance_mm must be >= 0, got {side_clearance_mm}"
+            raise ValueError(msg)
+        self._half_width_mm = body.footprint_width_mm / 2.0 + side_clearance_mm
         self._half_length_mm = body.footprint_length_mm / 2.0
 
     def nearest_mm(self, scan: LaserScan, laser: LaserSpec, bearing_deg: float) -> float | None:

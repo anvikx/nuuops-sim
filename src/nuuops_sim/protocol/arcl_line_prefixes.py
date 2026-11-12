@@ -27,6 +27,12 @@ PATROLLING_ROUTE = "Patrolling route"
 ONCE_SUFFIX = "once"
 DRIVING_TO = "Driving to"  # vault arcl_commands.md:545 (manual status example)
 FINISHED_PATROLLING_ROUTE = "Finished patrolling route"
+# Omron expert, robot replies to doTask, 2026-11-11.
+WILL_DO_TASK = "Will do task"
+DOING_TASK = "Doing task"
+COMPLETED_DOING_TASK = "Completed doing task"
+# Assumed: no robot reply for a failed task is logged. Same pattern as the other two.
+FAILED_DOING_TASK = "Failed doing task"
 
 # NuuOps ArclResponseParser.java:254-257.
 DOCKING_STATE = "DockingState:"
@@ -83,6 +89,9 @@ ROUTES_HEADER = "Routes"  # vault arcl_commands.md:629, first line of the getRou
 UNKNOWN_COMMAND = "Unknown command"
 # NuuOps ArclConnectionTest.java:207. The vault does not document the reply to a bad argument.
 COMMAND_ERROR_DESCRIPTION = "CommandErrorDescription:"
+# Omron expert, robot reply to doTask with an unknown task, 2026-11-11. The line before
+# CommandErrorDescription echoes the command.
+COMMAND_ERROR = "CommandError:"
 
 # vault arcl_commands.md:561-568 (status reply, tested). Lines come in this order.
 EXTENDED_STATUS = "ExtendedStatusForHumans:"

@@ -81,6 +81,10 @@ def test_missing_temperature_is_sent_as_minus_127(formatter) -> None:
         (RobotActivity.STOPPED, None, "Stopped"),
         (RobotActivity.IDLE, None, "Stopped"),
         (RobotActivity.FAILED, "Goal 3", "Failed going to goal Goal 3"),
+        # Omron expert, robot status during and after doTask, 2026-11-11.
+        (RobotActivity.DOING_TASK, "move 1000", "Doing task move 1000"),
+        (RobotActivity.TASK_COMPLETED, "move 1000", "Completed doing task move 1000"),
+        (RobotActivity.TASK_FAILED, "move 1000", "Failed doing task move 1000"),
     ],
 )
 def test_status_text_follows_the_activity(formatter, activity, target, expected_status) -> None:

@@ -15,6 +15,10 @@ from nuuops_sim.event import (
     PatrolStarted,
     Stopped,
     Stopping,
+    TaskAccepted,
+    TaskCompleted,
+    TaskFailed,
+    TaskStarted,
 )
 from nuuops_sim.model import DockingState, EStopState
 from nuuops_sim.model.charge_state import ChargeState
@@ -180,3 +184,26 @@ def test_goal_name_with_spaces_survives_the_parser_round_trip(formatter) -> None
     line = formatter.format_event(GoingTo(STAMP_US, command.goal_name))
 
     assert line == "Going to Infront Of Dock"
+
+
+@pytest.mark.parametrize(
+    ("event", "expected_line"),
+    [
+        # Omron expert, robot replies to doTask, 2026-11-11.
+        (TaskAccepted(STAMP_US, "move 1000"), "Will do task move 1000"),
+        (TaskStarted(STAMP_US, "move 1000"), "Doing task move 1000"),
+        (TaskCompleted(STAMP_US, "move 1000"), "Completed doing task move 1000"),
+        (
+            Interrupted(STAMP_US, TaskStarted(STAMP_US, "move 1000")),
+            "Interrupted: Doing task move 1000",
+        ),
+        # Assumed: no robot reply for a failed task is logged, the reason has no place.
+        (TaskFailed(STAMP_US, "move 1000", "blocked"), "Failed doing task move 1000"),
+    ],
+)
+def test_task_event_line(formatter, event: NavigationEvent, expected_line: str) -> None:
+    assert formatter.format_event(event) == expected_line
+
+
+def test_task_command_error_line(formatter) -> None:
+    assert formatter.task_command_error("doTask zz") == "CommandError: doTask zz"

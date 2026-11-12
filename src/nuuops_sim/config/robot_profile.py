@@ -47,6 +47,10 @@ class RobotProfile(BaseModel):
     front_padding_at_fast_speed_mm: NonNegativeSourcedFloat
     slow_speed_mm_s: PositiveSourcedFloat
     fast_speed_mm_s: PositiveSourcedFloat
+    task_move_speed_mm_s: PositiveSourcedFloat
+    task_front_clearance_mm: NonNegativeSourcedFloat
+    task_side_clearance_mm: NonNegativeSourcedFloat
+    task_blocked_fail_s: PositiveSourcedFloat
     slow_down_localization_score_threshold: PositiveSourcedFloat
     slow_down_min_linear_velocity_mm_s: PositiveSourcedFloat
     docking_linear_velocity_mm_s: PositiveSourcedFloat

@@ -11,6 +11,10 @@ from nuuops_sim.event.patrol_finished import PatrolFinished
 from nuuops_sim.event.patrol_started import PatrolStarted
 from nuuops_sim.event.stopped import Stopped
 from nuuops_sim.event.stopping import Stopping
+from nuuops_sim.event.task_accepted import TaskAccepted
+from nuuops_sim.event.task_completed import TaskCompleted
+from nuuops_sim.event.task_failed import TaskFailed
+from nuuops_sim.event.task_started import TaskStarted
 
 # A union, not a base class, so mypy checks `match` over it for exhaustiveness.
 type NavigationEvent = (
@@ -27,4 +31,8 @@ type NavigationEvent = (
     | PatrolFinished
     | DockingStateChanged
     | EStopChanged
+    | TaskAccepted
+    | TaskStarted
+    | TaskCompleted
+    | TaskFailed
 )

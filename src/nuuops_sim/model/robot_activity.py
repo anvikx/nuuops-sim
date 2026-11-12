@@ -14,3 +14,6 @@ class RobotActivity(StrEnum):
     ARRIVED = "arrived"
     INTERRUPTED = "interrupted"
     FAILED = "failed"
+    DOING_TASK = "doing_task"
+    TASK_COMPLETED = "task_completed"
+    TASK_FAILED = "task_failed"

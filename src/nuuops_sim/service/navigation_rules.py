@@ -29,6 +29,9 @@ class NavigationRules:
     turn_deceleration_deg_s2: float
     # Ratio drive is over when no command came for this long, the body watchdog stopped it.
     drive_command_timeout_s: float
+    # doTask move: cruise speed, and how long it may stand blocked before it fails.
+    task_move_speed_mm_s: float
+    task_blocked_fail_s: float
     rest_linear_mm_s: float = DEFAULT_REST_LINEAR_MM_S
     rest_angular_deg_s: float = DEFAULT_REST_ANGULAR_DEG_S
     progress_margin_mm: float = DEFAULT_PROGRESS_MARGIN_MM
@@ -55,4 +58,6 @@ def rules_from_profile(profile: RobotProfile) -> NavigationRules:
             "angular_deceleration_deg_s2"
         ),
         drive_command_timeout_s=profile.watchdog_timeout_s.require("watchdog_timeout_s"),
+        task_move_speed_mm_s=profile.task_move_speed_mm_s.require("task_move_speed_mm_s"),
+        task_blocked_fail_s=profile.task_blocked_fail_s.require("task_blocked_fail_s"),
     )

@@ -1,9 +1,10 @@
 import pytest
 
-from nuuops_sim.model import PatrolMode, Pose
+from nuuops_sim.model import DeltaHeadingTask, MoveTask, PatrolMode, Pose, SetHeadingTask
 from nuuops_sim.protocol import (
     ArclCommandParser,
     DockCommand,
+    DoTaskCommand,
     EmptyLineCommand,
     GetGoalsCommand,
     GetRoutesCommand,
@@ -13,6 +14,7 @@ from nuuops_sim.protocol import (
     PatrolCommand,
     StatusCommand,
     StopCommand,
+    TaskErrorCommand,
     UndockCommand,
     UnknownCommand,
 )
@@ -119,3 +121,42 @@ def test_crlf_and_padding_are_trimmed(parser) -> None:
 @pytest.mark.parametrize("line", ["", "   ", "\r\n"])
 def test_blank_line_is_empty_line(parser, line) -> None:
     assert parser.parse(line) == EmptyLineCommand("")
+
+
+@pytest.mark.parametrize(
+    ("line", "expected_task"),
+    [
+        ("doTask move 1000", MoveTask("move 1000", 1000)),
+        ("doTask setHeading -90", SetHeadingTask("setHeading -90", -90)),
+        ("doTask deltaHeading 450", DeltaHeadingTask("deltaHeading 450", 450)),
+        # Task names match without case, as the command words do.
+        ("dotask DELTAHEADING -30", DeltaHeadingTask("DELTAHEADING -30", -30)),
+    ],
+)
+def test_do_task_reads_the_task(parser, line, expected_task) -> None:
+    assert parser.parse(line) == DoTaskCommand(line, expected_task)
+
+
+def test_do_task_with_unknown_name_has_the_robot_reason(parser) -> None:
+    # Omron expert, robot reply 2026-11-11: a name with a space splits at the space.
+    line = 'doTask "Move: Segment"'
+
+    assert parser.parse(line) == TaskErrorCommand(line, 'There was no task with name "Move:')
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "doTask",
+        "doTask move",
+        "doTask move 10 20",
+        "doTask move ten",
+        "doTask move 10.5",
+        "doTask move 0",
+        "doTask move -100",
+        "doTask setHeading 181",
+        "doTask setHeading -181",
+    ],
+)
+def test_do_task_with_bad_argument_is_a_task_error(parser, line) -> None:
+    assert isinstance(parser.parse(line), TaskErrorCommand)

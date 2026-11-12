@@ -23,6 +23,7 @@ from nuuops_sim.service import (
     ManualDriver,
     NavigationController,
     NavigationPlanner,
+    NavigationRules,
     ObstacleSpeedLimiter,
     OccupancyGrid,
     PathFollower,
@@ -33,6 +34,7 @@ from nuuops_sim.service import (
     SpeedRamp,
     StaticMapRayCaster,
     StoppingDistanceModel,
+    TaskDriver,
     rules_from_profile,
 )
 
@@ -156,6 +158,7 @@ class RobotBuilder:
             ),
             LaserHitMapper(sensors, body_spec.lasers),
         )
+        rules = rules_from_profile(profile)
         return NavigationController(
             planner,
             PathFollower(
@@ -165,10 +168,11 @@ class RobotBuilder:
                 self._stopping_model(profile, body_spec),
                 FootprintSweep(body_spec, _side_clearance(profile)),
             ),
+            _task_driver(profile, body_spec, sensors, rules),
             body,
             sensors,
-            rules_from_profile(profile),
-            self._clock.now_us,
+            rules,
+            stamp_us_source=self._clock.now_us,
         )
 
     def _stopping_model(
@@ -191,6 +195,31 @@ def _side_clearance(profile: RobotProfile) -> SpeedRamp:
         profile.slow_speed_mm_s.require("slow_speed"),
         profile.fast_speed_mm_s.require("fast_speed"),
     )
+
+
+def _task_driver(
+    profile: RobotProfile,
+    body_spec: RobotBodySpec,
+    sensors: RobotSensors,
+    rules: NavigationRules,
+) -> TaskDriver:
+    # The task list gives only a front clearance, so the speed padding is taken as 0 (assumed).
+    stopping_model = StoppingDistanceModel(
+        profile.task_front_clearance_mm.require("task_front_clearance_mm"),
+        0.0,
+        0.0,
+        profile.slow_speed_mm_s.require("slow_speed"),
+        profile.fast_speed_mm_s.require("fast_speed"),
+        body_spec.linear_deceleration_mm_s2,
+    )
+    limiter = ObstacleSpeedLimiter(
+        body_spec,
+        sensors,
+        tuple(laser.name for laser in body_spec.lasers),
+        stopping_model,
+        side_clearance_mm=profile.task_side_clearance_mm.require("task_side_clearance_mm"),
+    )
+    return TaskDriver(rules, limiter, body_spec.linear_deceleration_mm_s2)
 
 
 def _temperature_model(

@@ -8,6 +8,7 @@ from nuuops_sim.model import (
     Odometry,
     PatrolMode,
     Pose,
+    RobotTask,
     RobotTelemetry,
     Twist,
 )
@@ -85,6 +86,9 @@ class FakeNavigationPort(NavigationPort):
 
     def cancel(self) -> None:
         self.calls.append(("cancel", ()))
+
+    def do_task(self, task: RobotTask) -> None:
+        self.calls.append(("do_task", (task,)))
 
     def add_listener(self, listener: NavigationEventListener) -> None:
         self.listeners.append(listener)

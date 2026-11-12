@@ -65,6 +65,14 @@ front_padding_at_fast_speed_mm: {source: map, parameter: "Path Planning Settings
 slow_speed_mm_s: {source: map, parameter: "Path Planning Settings/SlowSpeed"}
 fast_speed_mm_s: {source: map, parameter: "Path Planning Settings/FastSpeed"}
 
+# doTask move. The robot task list gives the move defaults, read 2026-11-11 via the Omron
+# expert. Move keeps its own clearances, it does not use the path planning ones.
+task_move_speed_mm_s: {value: 400, source: from_robot}
+task_front_clearance_mm: {value: 200, source: from_robot}
+task_side_clearance_mm: {value: 50, source: from_robot}
+# A blocked move waits this long, then fails.
+task_blocked_fail_s: {value: 2, source: from_robot}
+
 # Slow down when localization is poor.
 slow_down_localization_score_threshold: {source: map, parameter: "Localization settings/SlowDownMaxThreshold"}
 slow_down_min_linear_velocity_mm_s: {source: map, parameter: "Localization settings/SlowDownTransVelMin"}

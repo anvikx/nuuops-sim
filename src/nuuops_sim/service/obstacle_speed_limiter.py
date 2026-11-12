@@ -21,6 +21,8 @@ class ObstacleSpeedLimiter:
         sensors: SensorPort,
         laser_names: tuple[str, ...],
         stopping: StoppingDistanceModel,
+        *,
+        side_clearance_mm: float = 0.0,
     ) -> None:
         lasers_by_name = {laser.name: laser for laser in body.lasers}
         unknown_names = [name for name in laser_names if name not in lasers_by_name]
@@ -30,7 +32,7 @@ class ObstacleSpeedLimiter:
         self._sensors = sensors
         self._lasers = tuple(lasers_by_name[name] for name in laser_names)
         self._stopping = stopping
-        self._finder = CorridorObstacleFinder(body)
+        self._finder = CorridorObstacleFinder(body, side_clearance_mm=side_clearance_mm)
 
     def max_speed_mm_s(self, bearing_deg: float) -> float:
         """bearing_deg is the travel direction in the robot frame, 0 is straight ahead."""

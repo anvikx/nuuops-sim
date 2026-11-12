@@ -11,6 +11,7 @@ from arcl_rig import (
     started_server,
 )
 
+from nuuops_sim.model import MoveTask
 from nuuops_sim.model.patrol_mode import PatrolMode
 from nuuops_sim.protocol import (
     ArclCommand,
@@ -148,5 +149,34 @@ def test_empty_line_sends_nothing() -> None:
             build_executor(rig, FakeNavigationPort(set(), set())).execute(SESSION_ID, parse(""))
             rig.server.flush(0)
             assert await client.is_silent()
+
+    run_scenario(scenario)
+
+
+def test_do_task_calls_the_port_and_sends_no_echo() -> None:
+    # "Will do task" follows the Interrupted line of a cut off activity, so the port pushes it.
+    async def scenario() -> None:
+        async with started_server() as rig:
+            navigation = FakeNavigationPort(set(), set())
+            client = await rig.connect_logged_in()
+            build_executor(rig, navigation).execute(SESSION_ID, parse("doTask move 500"))
+            rig.server.flush(0)
+            assert navigation.calls == [("do_task", (MoveTask("move 500", 500),))]
+            assert await client.is_silent()
+
+    run_scenario(scenario)
+
+
+def test_unknown_task_replies_with_the_robot_error_pair() -> None:
+    # Omron expert, robot reply 2026-11-11.
+    async def scenario() -> None:
+        async with started_server() as rig:
+            navigation = FakeNavigationPort(set(), set())
+            _, lines = await run_command(rig, navigation, "doTask zz", 2)
+            assert lines == [
+                "CommandError: doTask zz",
+                "CommandErrorDescription: There was no task with name zz",
+            ]
+            assert navigation.calls == []
 
     run_scenario(scenario)

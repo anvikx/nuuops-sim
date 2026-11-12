@@ -33,6 +33,7 @@ from nuuops_sim.model.pose import Pose
 from nuuops_sim.model.rectangle_shape import RectangleShape
 from nuuops_sim.model.robot_activity import RobotActivity
 from nuuops_sim.model.robot_body_spec import RobotBodySpec
+from nuuops_sim.model.robot_task import DeltaHeadingTask, MoveTask, RobotTask, SetHeadingTask
 from nuuops_sim.model.robot_telemetry import RobotTelemetry
 from nuuops_sim.model.route import Route
 from nuuops_sim.model.twist import Twist
@@ -46,6 +47,7 @@ __all__ = [
     "CartPlan",
     "ChargeState",
     "CircleShape",
+    "DeltaHeadingTask",
     "Detection",
     "Dock",
     "DockingState",
@@ -63,6 +65,7 @@ __all__ = [
     "LaserSpec",
     "LocalizationEstimate",
     "ManualDriveRequest",
+    "MoveTask",
     "ObstaclePlan",
     "ObstaclePose",
     "ObstacleShape",
@@ -74,8 +77,10 @@ __all__ = [
     "RectangleShape",
     "RobotActivity",
     "RobotBodySpec",
+    "RobotTask",
     "RobotTelemetry",
     "Route",
+    "SetHeadingTask",
     "Twist",
     "UnknownObstacleError",
     "WorldModel",

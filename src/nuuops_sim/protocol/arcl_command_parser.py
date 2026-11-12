@@ -3,8 +3,10 @@ from collections.abc import Callable
 
 from nuuops_sim.model.patrol_mode import PatrolMode
 from nuuops_sim.model.pose import Pose
+from nuuops_sim.model.robot_task import DeltaHeadingTask, MoveTask, SetHeadingTask
 from nuuops_sim.protocol import command_words
 from nuuops_sim.protocol.arcl_command import ArclCommand
+from nuuops_sim.protocol.do_task_command import DoTaskCommand
 from nuuops_sim.protocol.dock_command import DockCommand
 from nuuops_sim.protocol.empty_line_command import EmptyLineCommand
 from nuuops_sim.protocol.get_faults_command import GetFaultsCommand
@@ -20,13 +22,17 @@ from nuuops_sim.protocol.query_dock_status_command import QueryDockStatusCommand
 from nuuops_sim.protocol.query_motors_command import QueryMotorsCommand
 from nuuops_sim.protocol.status_command import StatusCommand
 from nuuops_sim.protocol.stop_command import StopCommand
+from nuuops_sim.protocol.task_error_command import TaskErrorCommand
 from nuuops_sim.protocol.undock_command import UndockCommand
 from nuuops_sim.protocol.unknown_command import UnknownCommand
 
 QUOTE = '"'
 GOTO_POINT_VALUE_COUNT = 3
+MAX_SET_HEADING_DEG = 180
 
 type _CommandBuilder = Callable[[str, str], ArclCommand]
+# (command text, task label, task argument) to the command.
+type _TaskBuilder = Callable[[str, str, int], ArclCommand]
 
 
 class ArclCommandParser:
@@ -49,6 +55,12 @@ class ArclCommandParser:
             command_words.GET_FAULTS: self._no_argument(GetFaultsCommand),
             command_words.ONE_LINE_STATUS: self._no_argument(OneLineStatusCommand),
             command_words.MAP_OBJECT_INFO: self._map_object_info,
+            command_words.DO_TASK: self._do_task,
+        }
+        self._task_builders: dict[str, _TaskBuilder] = {
+            command_words.TASK_MOVE: self._move_task,
+            command_words.TASK_SET_HEADING: self._set_heading_task,
+            command_words.TASK_DELTA_HEADING: self._delta_heading_task,
         }
 
     def parse(self, line: str) -> ArclCommand:
@@ -109,3 +121,33 @@ class ArclCommandParser:
         if not route_name:
             return MalformedCommand(command_text, "route name missing")
         return PatrolCommand(command_text, route_name, mode)
+
+    def _do_task(self, command_text: str, argument_text: str) -> ArclCommand:
+        # The robot reads the task name up to the first space, quotes included: doTask
+        # "Move: Segment" asks for a task named "Move:. The other reasons below are assumed,
+        # no robot reply to a bad task argument is logged.
+        task_name, _, task_argument = argument_text.partition(" ")
+        if not task_name:
+            return TaskErrorCommand(command_text, "task name missing")
+        builder = self._task_builders.get(task_name.lower())
+        if builder is None:
+            return TaskErrorCommand(command_text, f"There was no task with name {task_name}")
+
+        try:
+            value = int(task_argument)
+        except ValueError:
+            return TaskErrorCommand(command_text, f"{task_name} takes one whole number")
+        return builder(command_text, argument_text, value)
+
+    def _move_task(self, command_text: str, label: str, distance_mm: int) -> ArclCommand:
+        if distance_mm <= 0:
+            return TaskErrorCommand(command_text, "move distance must be positive")
+        return DoTaskCommand(command_text, MoveTask(label, distance_mm))
+
+    def _set_heading_task(self, command_text: str, label: str, heading_deg: int) -> ArclCommand:
+        if abs(heading_deg) > MAX_SET_HEADING_DEG:
+            return TaskErrorCommand(command_text, "setHeading heading must be -180 to 180")
+        return DoTaskCommand(command_text, SetHeadingTask(label, heading_deg))
+
+    def _delta_heading_task(self, command_text: str, label: str, delta_deg: int) -> ArclCommand:
+        return DoTaskCommand(command_text, DeltaHeadingTask(label, delta_deg))

@@ -16,6 +16,10 @@ from nuuops_sim.event.patrol_finished import PatrolFinished
 from nuuops_sim.event.patrol_started import PatrolStarted
 from nuuops_sim.event.stopped import Stopped
 from nuuops_sim.event.stopping import Stopping
+from nuuops_sim.event.task_accepted import TaskAccepted
+from nuuops_sim.event.task_completed import TaskCompleted
+from nuuops_sim.event.task_failed import TaskFailed
+from nuuops_sim.event.task_started import TaskStarted
 from nuuops_sim.model.charge_state import ChargeState
 from nuuops_sim.model.docking_state import DockingState
 from nuuops_sim.model.e_stop_state import EStopState
@@ -53,6 +57,9 @@ _STATUS_WORDS = {
     RobotActivity.ARRIVED: prefixes.ARRIVED_AT,
     RobotActivity.INTERRUPTED: prefixes.INTERRUPTED,
     RobotActivity.FAILED: prefixes.FAILED_GOING_TO_GOAL,
+    RobotActivity.DOING_TASK: prefixes.DOING_TASK,
+    RobotActivity.TASK_COMPLETED: prefixes.COMPLETED_DOING_TASK,
+    RobotActivity.TASK_FAILED: prefixes.FAILED_DOING_TASK,
 }
 
 
@@ -61,7 +68,7 @@ class ArclLineFormatter:
 
     def format_event(self, event: NavigationEvent) -> str:
         match event:
-            case GoingTo() | GoingToPoint() | PatrolStarted():
+            case GoingTo() | GoingToPoint() | PatrolStarted() | TaskStarted():
                 return self.format_activity(event)
             case (
                 Arrived()
@@ -75,6 +82,8 @@ class ArclLineFormatter:
                 return self._format_stop_step(event)
             case DockingStateChanged() | EStopChanged():
                 return self._format_robot_state(event)
+            case TaskAccepted() | TaskCompleted() | TaskFailed():
+                return self._format_task_step(event)
             case _:
                 assert_never(event)
 
@@ -87,6 +96,8 @@ class ArclLineFormatter:
                 return f"{prefixes.GOING_TO_POINT} {self._format_point(target)}"
             case PatrolStarted(route_name=route_name, patrol_mode=patrol_mode):
                 return self._format_patrol(route_name, patrol_mode)
+            case TaskStarted(task_label=task_label):
+                return f"{prefixes.DOING_TASK} {task_label}"
             case _:
                 assert_never(activity)
 
@@ -151,6 +162,9 @@ class ArclLineFormatter:
     def command_error(self, reason: str) -> str:
         return f"{prefixes.COMMAND_ERROR_DESCRIPTION} {reason}"
 
+    def task_command_error(self, command_text: str) -> str:
+        return f"{prefixes.COMMAND_ERROR} {command_text}"
+
     def _format_outcome(
         self, event: Arrived | ArrivedAtPoint | FailedGoingTo | FailedGoingToPoint | PatrolFinished
     ) -> str:
@@ -176,6 +190,17 @@ class ArclLineFormatter:
                 return prefixes.STOPPING
             case Stopped():
                 return prefixes.STOPPED
+            case _:
+                assert_never(event)
+
+    def _format_task_step(self, event: TaskAccepted | TaskCompleted | TaskFailed) -> str:
+        match event:
+            case TaskAccepted(task_label=task_label):
+                return f"{prefixes.WILL_DO_TASK} {task_label}"
+            case TaskCompleted(task_label=task_label):
+                return f"{prefixes.COMPLETED_DOING_TASK} {task_label}"
+            case TaskFailed(task_label=task_label):
+                return f"{prefixes.FAILED_DOING_TASK} {task_label}"
             case _:
                 assert_never(event)
 
