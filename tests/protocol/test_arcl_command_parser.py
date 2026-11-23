@@ -127,6 +127,8 @@ def test_blank_line_is_empty_line(parser, line) -> None:
     ("line", "expected_task"),
     [
         ("doTask move 1000", MoveTask("move 1000", 1000)),
+        # A negative distance backs up.
+        ("doTask move -100", MoveTask("move -100", -100)),
         ("doTask setHeading -90", SetHeadingTask("setHeading -90", -90)),
         ("doTask deltaHeading 450", DeltaHeadingTask("deltaHeading 450", 450)),
         # Task names match without case, as the command words do.
@@ -153,7 +155,6 @@ def test_do_task_with_unknown_name_has_the_robot_reason(parser) -> None:
         "doTask move ten",
         "doTask move 10.5",
         "doTask move 0",
-        "doTask move -100",
         "doTask setHeading 181",
         "doTask setHeading -181",
     ],

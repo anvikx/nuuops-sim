@@ -195,13 +195,15 @@ Navigation events (for example "Going to Stage", "Arrived at Stage", "Interrupte
 
 | Task | Value | Example |
 | --- | --- | --- |
-| `move` | Distance in mm, straight ahead. A whole number above 0. | `doTask move 1000` |
+| `move` | Distance in mm, straight. A whole number, not 0. A negative distance backs up. | `doTask move 1000` |
 | `setHeading` | Map heading in degrees, -180 to 180. | `doTask setHeading 90` |
 | `deltaHeading` | Turn in degrees, positive is counterclockwise. No limit, so 450 turns 450 degrees. | `doTask deltaHeading -30` |
 
 The robot sends `Will do task move 1000`, then `Doing task move 1000`, and at the end `Completed doing task move 1000`. A new task, `stop`, `goto` or the E-stop interrupts the task with `Interrupted: Doing task move 1000`.
 
 `move` uses the values of the robot task list from the profile: 400 mm/s, 200 mm front clearance and 50 mm side clearance. It does not drive around an obstacle. It stops at the front clearance, waits 2 s (`task_blocked_fail_s`) and fails with `Failed doing task move 1000`.
+
+`move` with a negative distance backs up at `task_reverse_speed_mm_s`. The lasers face forward, so nothing behind the robot is seen. Only the static map stops it: it stops 200 mm (the front clearance) before a map wall or point inside the footprint width plus the side clearance, waits 2 s and fails. A box, cart or person behind the robot is not seen. The reverse speed (taken as TransNegVelMax, 210 mm/s) and the 200 mm behind are assumed, no reverse task was read on the robot.
 
 A turn does not stop on the exact heading, as a real robot does not. It ends at a random error inside the map `GoalAngleTol`, on either side of the target. The run seed sets the draws, so a run with the same seed ends on the same headings. The uniform spread is assumed, no robot reading gives it.
 
@@ -510,7 +512,8 @@ runs/             run logs (made at run time)
 
 * Only the ARCL commands in the table above exist.
 * `mapObjectInfo` with an unknown name sends no end line.
-* `doTask` has only `move`, `setHeading` and `deltaHeading`. `move` does not check forbidden areas, and a negative distance (reverse) is refused.
+* `doTask` has only `move`, `setHeading` and `deltaHeading`. `move` does not check forbidden areas.
+* A reverse `move` is assumed: speed, clearance behind and the map stop. It does not see boxes, carts or people behind the robot.
 * The `Failed doing task` line is assumed. No failed task was read on the robot.
 * `Will do task` comes as an event after the `Interrupted:` line of the task it replaces. On the robot it is a direct reply to the command.
 * There is one check type, `arcl_lines_in_order`.

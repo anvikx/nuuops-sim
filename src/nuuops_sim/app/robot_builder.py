@@ -23,6 +23,7 @@ from nuuops_sim.service import (
     LaserSensor,
     LocalizationScoreModel,
     ManualDriver,
+    MapReverseRoom,
     NavigationController,
     NavigationPlanner,
     NavigationRules,
@@ -170,7 +171,14 @@ class RobotBuilder:
                 self._stopping_model(profile, body_spec),
                 FootprintSweep(body_spec, _side_clearance(profile)),
             ),
-            _task_driver(profile, body_spec, sensors, rules, self._seeds.random_for("task")),
+            _task_driver(
+                profile,
+                world,
+                body_spec,
+                sensors,
+                rules,
+                random_stream=self._seeds.random_for("task"),
+            ),
             body,
             sensors,
             rules,
@@ -201,9 +209,11 @@ def _side_clearance(profile: RobotProfile) -> SpeedRamp:
 
 def _task_driver(
     profile: RobotProfile,
+    world: WorldModel,
     body_spec: RobotBodySpec,
     sensors: RobotSensors,
     rules: NavigationRules,
+    *,
     random_stream: Generator,
 ) -> TaskDriver:
     # The task list gives only a front clearance, so the speed padding is taken as 0 (assumed).
@@ -215,14 +225,25 @@ def _task_driver(
         profile.fast_speed_mm_s.require("fast_speed"),
         body_spec.linear_deceleration_mm_s2,
     )
+    front_clearance_mm = profile.task_front_clearance_mm.require("task_front_clearance_mm")
+    side_clearance_mm = profile.task_side_clearance_mm.require("task_side_clearance_mm")
     limiter = ObstacleSpeedLimiter(
         body_spec,
         sensors,
         tuple(laser.name for laser in body_spec.lasers),
         stopping_model,
-        side_clearance_mm=profile.task_side_clearance_mm.require("task_side_clearance_mm"),
+        side_clearance_mm=side_clearance_mm,
     )
-    return TaskDriver(rules, limiter, body_spec.linear_deceleration_mm_s2, random_stream)
+    # Assumed: a move back keeps the front clearance behind it. The task list has no rear one.
+    reverse_room = MapReverseRoom(
+        world,
+        body_spec,
+        end_clearance_mm=front_clearance_mm,
+        side_clearance_mm=side_clearance_mm,
+    )
+    return TaskDriver(
+        rules, limiter, reverse_room, body_spec.linear_deceleration_mm_s2, random_stream
+    )
 
 
 def _temperature_model(

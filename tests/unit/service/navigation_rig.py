@@ -8,6 +8,7 @@ from nuuops_sim.service import (
     FootprintSweep,
     GlobalPlanner,
     LaserHitMapper,
+    MapReverseRoom,
     NavigationController,
     NavigationPlanner,
     NavigationRules,
@@ -44,6 +45,7 @@ RULES = NavigationRules(
     turn_deceleration_deg_s2=150.0,
     drive_command_timeout_s=WATCHDOG_TIMEOUT_S,
     task_move_speed_mm_s=400.0,
+    task_reverse_speed_mm_s=150.0,
     task_blocked_fail_s=2.0,
 )
 
@@ -107,7 +109,7 @@ class NavigationRig:
         self.controller = NavigationController(
             self.planner,
             follower,
-            self._task_driver(spec, sensors, rules, seed),
+            self._task_driver(world, spec, sensors, rules, seed),
             self.body,
             sensors,
             rules,
@@ -116,7 +118,12 @@ class NavigationRig:
         self.controller.add_listener(self.listener)
 
     def _task_driver(
-        self, spec: RobotBodySpec, sensors: SensorPort, rules: NavigationRules, seed: int
+        self,
+        world,
+        spec: RobotBodySpec,
+        sensors: SensorPort,
+        rules: NavigationRules,
+        seed: int,
     ) -> TaskDriver:
         # The task list gives a front clearance only, so the padding is 0.
         stopping = StoppingDistanceModel(
@@ -130,8 +137,18 @@ class NavigationRig:
         limiter = ObstacleSpeedLimiter(
             spec, sensors, self.laser_names, stopping, side_clearance_mm=TASK_SIDE_CLEARANCE_MM
         )
+        reverse_room = MapReverseRoom(
+            world,
+            spec,
+            end_clearance_mm=TASK_FRONT_CLEARANCE_MM,
+            side_clearance_mm=TASK_SIDE_CLEARANCE_MM,
+        )
         return TaskDriver(
-            rules, limiter, spec.linear_deceleration_mm_s2, SeedSource(seed).random_for("task")
+            rules,
+            limiter,
+            reverse_room,
+            spec.linear_deceleration_mm_s2,
+            SeedSource(seed).random_for("task"),
         )
 
     @property

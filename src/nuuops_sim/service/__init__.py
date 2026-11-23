@@ -10,6 +10,7 @@ from nuuops_sim.service.laser_noise_model import LaserNoiseModel
 from nuuops_sim.service.laser_sensor import LaserSensor
 from nuuops_sim.service.localization_score_model import LocalizationScoreModel
 from nuuops_sim.service.manual_driver import MANUAL_SPEED_RATIO, ManualDriver
+from nuuops_sim.service.map_reverse_room import MapReverseRoom
 from nuuops_sim.service.navigation_controller import NavigationController
 from nuuops_sim.service.navigation_planner import NavigationPlanner
 from nuuops_sim.service.navigation_rules import NavigationRules, rules_from_profile
@@ -45,6 +46,7 @@ __all__ = [
     "LaserSensor",
     "LocalizationScoreModel",
     "ManualDriver",
+    "MapReverseRoom",
     "NavigationController",
     "NavigationPlanner",
     "NavigationRules",

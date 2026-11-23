@@ -140,8 +140,8 @@ class ArclCommandParser:
         return builder(command_text, argument_text, value)
 
     def _move_task(self, command_text: str, label: str, distance_mm: int) -> ArclCommand:
-        if distance_mm <= 0:
-            return TaskErrorCommand(command_text, "move distance must be positive")
+        if distance_mm == 0:
+            return TaskErrorCommand(command_text, "move distance must not be 0")
         return DoTaskCommand(command_text, MoveTask(label, distance_mm))
 
     def _set_heading_task(self, command_text: str, label: str, heading_deg: int) -> ArclCommand:

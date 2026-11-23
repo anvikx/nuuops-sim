@@ -68,6 +68,9 @@ fast_speed_mm_s: {source: map, parameter: "Path Planning Settings/FastSpeed"}
 # doTask move. The robot task list gives the move defaults, read 2026-11-11 via the Omron
 # expert. Move keeps its own clearances, it does not use the path planning ones.
 task_move_speed_mm_s: {value: 400, source: from_robot}
+# Assumed: no reverse move (negative distance) was read on the robot. Taken as the reverse
+# limit TransNegVelMax until the robot shows its task reverse speed.
+task_reverse_speed_mm_s: {value: 210, source: assumed}
 task_front_clearance_mm: {value: 200, source: from_robot}
 task_side_clearance_mm: {value: 50, source: from_robot}
 # A blocked move waits this long, then fails.

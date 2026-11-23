@@ -55,6 +55,14 @@ def test_task_move_values_come_from_the_robot_task_list() -> None:
         assert sourced.source == "from_robot"
 
 
+def test_task_reverse_speed_is_assumed_as_the_reverse_limit() -> None:
+    # No reverse move was read on the robot. Until it is, the task backs up at TransNegVelMax.
+    profile = RobotProfileLoader().load(PROFILE_PATH, MAP_CONFIG)
+
+    assert profile.task_reverse_speed_mm_s.value == profile.max_reverse_velocity_mm_s.value
+    assert profile.task_reverse_speed_mm_s.source == "assumed"
+
+
 def test_watchdog_timeout_is_the_assumed_half_second() -> None:
     profile = RobotProfileLoader().load(PROFILE_PATH, MAP_CONFIG)
 

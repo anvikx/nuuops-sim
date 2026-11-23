@@ -48,6 +48,7 @@ class RobotProfile(BaseModel):
     slow_speed_mm_s: PositiveSourcedFloat
     fast_speed_mm_s: PositiveSourcedFloat
     task_move_speed_mm_s: PositiveSourcedFloat
+    task_reverse_speed_mm_s: PositiveSourcedFloat
     task_front_clearance_mm: NonNegativeSourcedFloat
     task_side_clearance_mm: NonNegativeSourcedFloat
     task_blocked_fail_s: PositiveSourcedFloat
