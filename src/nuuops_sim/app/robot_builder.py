@@ -77,7 +77,10 @@ class RobotBuilder:
         body = RobotBody(engine, body_spec, profile.watchdog_timeout_s.require("watchdog"))
         sensors = self._build_sensors(world, body_spec, engine)
         navigation = self._build_navigation(profile, world, body_spec, body, sensors)
-        battery = BatteryModel(profile.low_charge_warning_percent.require("low_charge_warning"))
+        battery = BatteryModel(
+            profile.low_charge_warning_percent.require("low_charge_warning"),
+            refill_percent=_refill_percent(profile),
+        )
         docking = DockingController(navigation, world.docks, battery, self._clock.now_us)
         telemetry_source = RobotTelemetrySource(
             navigation,
@@ -244,6 +247,13 @@ def _task_driver(
     return TaskDriver(
         rules, limiter, reverse_room, body_spec.linear_deceleration_mm_s2, random_stream
     )
+
+
+def _refill_percent(profile: RobotProfile) -> float | None:
+    refill = profile.battery_refill_percent
+    if refill is None:
+        return None
+    return refill.require("battery_refill_percent")
 
 
 def _temperature_model(

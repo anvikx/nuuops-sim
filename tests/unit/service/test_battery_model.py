@@ -60,3 +60,37 @@ def test_low_warning_at_threshold():
     assert not battery.is_low
     battery.step(1.0, 0.0)
     assert battery.is_low
+
+
+REFILL_PERCENT = 30.0
+
+
+def build_refilling(initial_percent):
+    return BatteryModel(
+        LOW_WARNING_PERCENT,
+        initial_percent=initial_percent,
+        drain_percent_per_m=0.1,
+        idle_drain_percent_per_s=0.01,
+        charge_percent_per_s=0.5,
+        refill_percent=REFILL_PERCENT,
+    )
+
+
+def test_refills_to_full_when_drained_to_refill_level():
+    # Long runs must not end on an empty battery, so the sim fills it up at the refill level.
+    battery = build_refilling(30.5)
+    battery.step(50.0, 0.0)
+    assert battery.state_of_charge_percent == 100.0
+
+
+def test_drains_normally_above_refill_level():
+    battery = build_refilling(50.0)
+    battery.step(100.0, 0.0)
+    assert battery.state_of_charge_percent == pytest.approx(49.0)
+
+
+def test_no_refill_without_refill_level():
+    # Without a refill level the battery drains to empty, as on the robot.
+    battery = build(30.5)
+    battery.step(50.0, 0.0)
+    assert battery.state_of_charge_percent == pytest.approx(30.0)

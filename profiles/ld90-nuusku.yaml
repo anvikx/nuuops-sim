@@ -87,6 +87,9 @@ docking_angular_velocity_deg_s: {source: map, parameter: "Docking/RotationalSpee
 # Capacity is not in the map. Warning level is Parent="Robot config" LowStateOfChargeWarning, map:1372.
 battery_capacity_wh: {value: null, source: unknown}
 low_charge_warning_percent: {source: map, parameter: "Robot config/LowStateOfChargeWarning"}
+# Sim only: at this level the battery is filled at once, so long runs do not end empty. The robot
+# docks itself at Docking/AutoDockStateOfCharge (25, map:468) instead. Remove it for a real drain.
+battery_refill_percent: {value: 30, source: assumed}
 # ARCL status Temperature (whole degrees). The sim warms toward idle + rise at max speed, with a
 # first order lag, and cools back to idle when parked. idle null with source unknown sends -127,
 # the no reading value. Idle: Nuusku read 34 on 2026-11-12, robot state at that reading not logged.

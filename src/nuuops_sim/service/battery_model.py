@@ -9,7 +9,11 @@ MM_PER_M = 1000.0
 
 
 class BatteryModel:
-    """State of charge in percent. Drains with distance and time, charges while docked."""
+    """State of charge in percent. Drains with distance and time, charges while docked.
+
+    With a refill level, a drain to that level fills the battery at once. This is sim only:
+    it keeps long runs from ending on an empty battery. The robot docks itself instead.
+    """
 
     def __init__(
         self,
@@ -18,12 +22,14 @@ class BatteryModel:
         drain_percent_per_m: float = ASSUMED_DRAIN_PERCENT_PER_M,
         idle_drain_percent_per_s: float = ASSUMED_IDLE_DRAIN_PERCENT_PER_S,
         charge_percent_per_s: float = ASSUMED_CHARGE_PERCENT_PER_S,
+        refill_percent: float | None = None,
     ) -> None:
         self._low_charge_warning_percent = low_charge_warning_percent
         self._percent = self._clamped(initial_percent)
         self._drain_percent_per_m = drain_percent_per_m
         self._idle_drain_percent_per_s = idle_drain_percent_per_s
         self._charge_percent_per_s = charge_percent_per_s
+        self._refill_percent = refill_percent
         # Set by the DockingController.
         self.is_docked = False
 
@@ -48,6 +54,11 @@ class BatteryModel:
             + self._idle_drain_percent_per_s * dt_s
         )
         self._percent = self._clamped(self._percent - drain_percent)
+        if self._is_at_refill_level():
+            self._percent = FULL_PERCENT
+
+    def _is_at_refill_level(self) -> bool:
+        return self._refill_percent is not None and self._percent <= self._refill_percent
 
     @staticmethod
     def _clamped(percent: float) -> float:

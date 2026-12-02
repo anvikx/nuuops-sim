@@ -41,6 +41,21 @@ def test_shipped_profile_loads_with_robot_values() -> None:
     assert [laser.name for laser in profile.lasers] == ["Laser_1", "Laser_2"]
 
 
+def test_battery_refill_level_is_the_assumed_30_percent() -> None:
+    # Sim only: the robot docks itself at AutoDockStateOfCharge instead.
+    profile = RobotProfileLoader().load(PROFILE_PATH, MAP_CONFIG)
+
+    assert profile.battery_refill_percent is not None
+    assert profile.battery_refill_percent.value == 30
+    assert profile.battery_refill_percent.source == "assumed"
+
+
+def test_profile_without_refill_level_keeps_the_drain(tmp_path: Path) -> None:
+    path = _mutated(tmp_path, lambda document: document.pop("battery_refill_percent"))
+
+    assert RobotProfileLoader().load(path, MAP_CONFIG).battery_refill_percent is None
+
+
 def test_task_move_values_come_from_the_robot_task_list() -> None:
     profile = RobotProfileLoader().load(PROFILE_PATH, MAP_CONFIG)
 

@@ -58,6 +58,8 @@ class RobotProfile(BaseModel):
     docking_angular_velocity_deg_s: PositiveSourcedFloat
     battery_capacity_wh: PositiveSourcedFloat
     low_charge_warning_percent: NonNegativeSourcedFloat
+    # Sim only, not a robot setting. Absent keeps the drain to empty.
+    battery_refill_percent: NonNegativeSourcedFloat | None = None
     # Not required: unknown gives no reading, as on a robot without the sensor.
     idle_temperature_deg_c: SourcedFloat
     drive_temperature_rise_deg_c: NonNegativeSourcedFloat
