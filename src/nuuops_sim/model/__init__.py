@@ -4,6 +4,7 @@ from nuuops_sim.model.cart_path_end import CartPathEnd
 from nuuops_sim.model.cart_plan import CartPlan
 from nuuops_sim.model.charge_state import ChargeState
 from nuuops_sim.model.circle_shape import CircleShape
+from nuuops_sim.model.delta_heading_task import DeltaHeadingTask
 from nuuops_sim.model.detection import Detection
 from nuuops_sim.model.dock import Dock
 from nuuops_sim.model.docking_state import DockingState
@@ -22,6 +23,7 @@ from nuuops_sim.model.laser_spec import LaserSpec
 from nuuops_sim.model.localization_estimate import LocalizationEstimate
 from nuuops_sim.model.manual_drive_request import ManualDriveRequest
 from nuuops_sim.model.map_point_cell import MAP_POINT_CELL_MM
+from nuuops_sim.model.move_task import MoveTask
 from nuuops_sim.model.obstacle_plan import ObstaclePlan
 from nuuops_sim.model.obstacle_pose import ObstaclePose
 from nuuops_sim.model.obstacle_shape import ObstacleShape
@@ -33,9 +35,10 @@ from nuuops_sim.model.pose import Pose
 from nuuops_sim.model.rectangle_shape import RectangleShape
 from nuuops_sim.model.robot_activity import RobotActivity
 from nuuops_sim.model.robot_body_spec import RobotBodySpec
-from nuuops_sim.model.robot_task import DeltaHeadingTask, MoveTask, RobotTask, SetHeadingTask
+from nuuops_sim.model.robot_task import RobotTask
 from nuuops_sim.model.robot_telemetry import RobotTelemetry
 from nuuops_sim.model.route import Route
+from nuuops_sim.model.set_heading_task import SetHeadingTask
 from nuuops_sim.model.twist import Twist
 from nuuops_sim.model.unknown_obstacle_error import UnknownObstacleError
 from nuuops_sim.model.world_model import WorldModel

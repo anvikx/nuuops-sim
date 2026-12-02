@@ -1,9 +1,11 @@
 import math
 from collections.abc import Callable
 
+from nuuops_sim.model.delta_heading_task import DeltaHeadingTask
+from nuuops_sim.model.move_task import MoveTask
 from nuuops_sim.model.patrol_mode import PatrolMode
 from nuuops_sim.model.pose import Pose
-from nuuops_sim.model.robot_task import DeltaHeadingTask, MoveTask, SetHeadingTask
+from nuuops_sim.model.set_heading_task import SetHeadingTask
 from nuuops_sim.protocol import command_words
 from nuuops_sim.protocol.arcl_command import ArclCommand
 from nuuops_sim.protocol.do_task_command import DoTaskCommand
