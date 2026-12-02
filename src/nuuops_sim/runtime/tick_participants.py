@@ -5,6 +5,7 @@ from nuuops_sim.protocol.arcl_command_executor import ArclCommandExecutor
 from nuuops_sim.protocol.arcl_server import ArclServer
 from nuuops_sim.runtime.after_sensor_stepper import AfterSensorStepper
 from nuuops_sim.runtime.command_inbox import CommandInbox
+from nuuops_sim.runtime.frame_drawer import FrameDrawer
 from nuuops_sim.service.manual_driver import ManualDriver
 from nuuops_sim.service.navigation_controller import NavigationController
 from nuuops_sim.service.obstacle_set import ObstacleSet
@@ -25,5 +26,6 @@ class TickParticipants:
     sensors: RobotSensors
     server: ArclServer
     after_sensors: tuple[AfterSensorStepper, ...] = ()
-    # Only with the sim window, where keys can be held.
+    # Both only with the sim window: held keys drive, and the frames show the run.
     manual_driver: ManualDriver | None = None
+    frame_drawer: FrameDrawer | None = None

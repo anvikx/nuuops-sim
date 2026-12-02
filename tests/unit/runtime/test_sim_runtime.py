@@ -40,6 +40,7 @@ class Rig:
         names = (
             "executor",
             "manual_driver",
+            "frame_drawer",
             "obstacles",
             "navigation",
             "body",
@@ -102,6 +103,20 @@ def test_one_tick_runs_steps_in_fixed_order(tmp_path: Path):
         "engine.true_pose",
         "scenario.evaluate_checks",
     ]
+
+
+def test_window_draws_every_second_tick_after_the_replies(tmp_path: Path):
+    # A draw blocks the event loop. The replies of the tick go out first, and a draw on every
+    # tick made the tick longer than its 100 ms period.
+    rig = Rig(tmp_path)
+    rig.runtime.pause()
+    for _ in range(4):
+        rig.runtime.step_once()
+
+    names = rig.names()
+    assert names.count("frame_drawer.draw_frame") == 2
+    assert names[-1] == "frame_drawer.draw_frame"
+    assert names[-2] == "scenario.evaluate_checks"
 
 
 def test_tick_passes_time_and_session(tmp_path: Path):

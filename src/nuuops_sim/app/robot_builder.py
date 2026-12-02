@@ -96,9 +96,8 @@ class RobotBuilder:
             if keyboard is None
             else self._build_manual_driver(profile, body_spec, navigation, sensors, keyboard)
         )
-        planned_path_view = (
-            PlannedPathView(navigation, engine) if self._render_mode is RenderMode.WINDOW else None
-        )
+        has_window = self._render_mode is RenderMode.WINDOW
+        planned_path_view = PlannedPathView(navigation, engine) if has_window else None
         return RobotParts(
             engine,
             body,
@@ -109,6 +108,7 @@ class RobotBuilder:
             telemetry_source,
             manual_driver,
             planned_path_view,
+            engine if has_window else None,
         )
 
     def _build_sensors(

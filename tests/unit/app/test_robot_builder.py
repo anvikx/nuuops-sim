@@ -1,6 +1,12 @@
+from collections.abc import Iterator
 from pathlib import Path
 
+import matplotlib
+import pytest
+from matplotlib import pyplot
+
 from nuuops_sim.app.robot_builder import RobotBuilder
+from nuuops_sim.app.robot_parts import RobotParts
 from nuuops_sim.config import RobotProfileLoader
 from nuuops_sim.engine import RenderMode
 from nuuops_sim.importer.aria_map_importer import AriaMapImporter
@@ -13,17 +19,40 @@ MAP_PATH = REPO / "maps/robomo.map"
 PROFILE_PATH = REPO / "profiles/ld90-nuusku.yaml"
 SEED = 1
 TRAIL_S = 300.0
+START = Pose(10320.0, 4273.0, 0.0)
 # Idle drain is 0.0028 percent per second, so this takes the battery from 94.7 percent
 # below the 30 percent refill level of the shipped profile.
 LONG_IDLE_S = 30_000.0
 
 
-def test_built_battery_refills_at_the_profile_level() -> None:
+@pytest.fixture(autouse=True)
+def offscreen_figures() -> Iterator[None]:
+    # Agg keeps the window off the screen in tests.
+    matplotlib.use("Agg")
+    yield
+    pyplot.close("all")
+
+
+def _build(render_mode: RenderMode) -> RobotParts:
     profile = RobotProfileLoader().load(PROFILE_PATH, MapConfigReader().read(MAP_PATH))
     world = AriaMapImporter().load(MAP_PATH)
-    builder = RobotBuilder(SeedSource(SEED), SimClock(), RenderMode.HEADLESS, TRAIL_S, None)
-    parts = builder.build(world, profile, Pose(10320.0, 4273.0, 0.0))
+    builder = RobotBuilder(SeedSource(SEED), SimClock(), render_mode, TRAIL_S, None)
+    return builder.build(world, profile, START)
+
+
+def test_built_battery_refills_at_the_profile_level() -> None:
+    parts = _build(RenderMode.HEADLESS)
 
     parts.battery.step(LONG_IDLE_S, 0.0)
 
     assert parts.battery.state_of_charge_percent == 100.0
+
+
+def test_window_draws_through_the_engine() -> None:
+    parts = _build(RenderMode.WINDOW)
+
+    assert parts.frame_drawer is parts.engine
+
+
+def test_headless_has_no_frame_drawer() -> None:
+    assert _build(RenderMode.HEADLESS).frame_drawer is None

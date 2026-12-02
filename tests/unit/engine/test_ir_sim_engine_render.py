@@ -26,6 +26,7 @@ START = Pose(0.0, 0.0, 0.0)
 CURVE = Twist(linear_mm_s=400.0, angular_deg_s=20.0)
 STEP_COUNT = 20
 IRSIM_KEYBOARD_CLOSE = "irsim.gui.keyboard_control.KeyboardControl.close"
+IRSIM_RENDER = "irsim.env.env_base.EnvBase.render"
 L_SHAPED_PATH_MM = ((0.0, 0.0), (1000.0, 0.0), (1000.0, 1000.0))
 PERSON_RADIUS_MM = 250.0
 
@@ -131,6 +132,7 @@ def test_window_draws_the_trail() -> None:
     for _ in range(STEP_COUNT):
         engine.set_body_velocity(CURVE)
         engine.step(STEP_TIME_S)
+    engine.draw_frame()
 
     pose = engine.true_pose()
     trail_ends = [
@@ -142,6 +144,25 @@ def test_window_draws_the_trail() -> None:
         point_count > STEP_COUNT // 2 and end == pytest.approx((pose.x_mm / 1000, pose.y_mm / 1000))
         for end, point_count in trail_ends
     )
+
+
+def test_only_draw_frame_draws_the_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The tick loop draws after it sends the ARCL replies, so a step must not draw.
+    draw_count = 0
+
+    def count_draw(*_args: object, **_kwargs: object) -> None:
+        nonlocal draw_count
+        draw_count += 1
+
+    monkeypatch.setattr(IRSIM_RENDER, count_draw)
+    engine = IRSimEngine(IRSimSceneBuilder(RenderMode.WINDOW))
+    engine.reset(make_world(), make_body(CENTRE_LASER), START)
+
+    engine.step(STEP_TIME_S)
+    assert draw_count == 0
+
+    engine.draw_frame()
+    assert draw_count == 1
 
 
 def test_window_draws_the_planned_path() -> None:

@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from nuuops_sim.app.planned_path_view import PlannedPathView
 from nuuops_sim.engine import IRSimEngine
+from nuuops_sim.runtime import FrameDrawer
 from nuuops_sim.service import (
     BatteryModel,
     DockingController,
@@ -24,6 +25,7 @@ class RobotParts:
     battery: BatteryModel
     docking: DockingController
     telemetry_source: RobotTelemetrySource
-    # Both only with the sim window, where keys can be held and the path drawn.
+    # Only with the sim window, where keys can be held and the path drawn.
     manual_driver: ManualDriver | None
     planned_path_view: PlannedPathView | None
+    frame_drawer: FrameDrawer | None
