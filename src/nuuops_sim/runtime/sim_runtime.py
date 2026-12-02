@@ -7,6 +7,9 @@ from nuuops_sim.runtime.sim_clock import US_PER_SECOND, SimClock
 from nuuops_sim.runtime.tick_participants import TickParticipants
 
 TICK_RECORD_TYPE = "tick"
+# A draw added about 45 ms to a tick on the robomo map (Agg, measured 2026-12-02), so a draw on
+# every tick made the tick longer than its 100 ms period. Every 2nd tick gives 5 frames per second.
+TICKS_PER_FRAME = 2
 
 
 class SimRuntime:
@@ -93,6 +96,9 @@ class SimRuntime:
         parts.server.flush(now_us)
         self._write_tick_record(now_us)
         self._scenario.evaluate_checks(now_us)
+        # Last, because a draw blocks the event loop: the replies of this tick are already out.
+        if parts.frame_drawer is not None and self._clock.tick_count() % TICKS_PER_FRAME == 0:
+            parts.frame_drawer.draw_frame()
 
     def _write_tick_record(self, now_us: int) -> None:
         pose = self._parts.engine.true_pose()

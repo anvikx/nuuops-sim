@@ -1,6 +1,6 @@
 # Sim window and keyboard driving
 
-`--view` opens the IR-SIM window and redraws it every tick. It shows:
+`--view` opens the IR-SIM window and redraws it on every 2nd tick (5 times a second), after the ARCL replies of the tick go out. It shows:
 
 * map walls (lines) and scan points (dots)
 * forbidden areas (red)
@@ -11,7 +11,7 @@
 
 Closing the window ends the run, the same as `SIGTERM`: the servers stop, the run log closes, and the sim prints the check summary.
 
-The window needs a display, so it does not work in Docker. On the robomo map one redraw takes about 94 ms with the Agg renderer, close to the 100 ms tick, so a slow machine can fall behind real time. The trail length has no measurable effect on this time.
+The window needs a display, so it does not work in Docker. On the robomo map a redraw adds about 45 ms to a tick with the Agg renderer. A redraw on every tick made the tick longer than 100 ms, so the sim fell behind real time. The trail length has no measurable effect on this time.
 
 When no goto, point goto or patrol runs, you can drive the robot from the keyboard. Click the window first so it gets the key presses.
 

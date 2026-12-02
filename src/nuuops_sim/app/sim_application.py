@@ -207,6 +207,7 @@ class SimApplication:
             server,
             self._after_sensor_steppers(robot, placer, entity_writer, mqtt_publisher),
             robot.manual_driver,
+            robot.frame_drawer,
         )
         run_log = self._open_run_log(spec)
         runtime = SimRuntime(clock, self._build_pacer(), participants, hooks, run_log)

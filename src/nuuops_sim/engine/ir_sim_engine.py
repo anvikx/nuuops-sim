@@ -77,8 +77,11 @@ class IRSimEngine(SimEnginePort):
         )
         # IR-SIM keeps every past state for the trail and never drops one.
         del scene.robot.trajectory[: -scene.trail_state_count]
-        # No-op when headless. The pause blocks the event loop, so it stays short.
-        scene.irsim_environment.render(RENDER_PAUSE_S)
+
+    def draw_frame(self) -> None:
+        """Draws the window as of the last step. Headless it does nothing."""
+        # The pause blocks the event loop, so it stays short.
+        self._require_scene().irsim_environment.render(RENDER_PAUSE_S)
 
     def show_planned_path(self, waypoints_mm: Sequence[tuple[float, float]]) -> None:
         """Draws the path in the window from the next render. Headless it does nothing."""

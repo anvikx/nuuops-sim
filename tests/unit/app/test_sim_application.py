@@ -298,6 +298,27 @@ def test_window_shows_the_planned_path(root_dir: Path, monkeypatch: pytest.Monke
 
 
 @pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
+def test_window_run_draws_frames(root_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    matplotlib.use("Agg")
+    draw_count = 0
+
+    def count_draw(_engine: IRSimEngine) -> None:
+        nonlocal draw_count
+        draw_count += 1
+
+    monkeypatch.setattr(IRSimEngine, "draw_frame", count_draw)
+    options = replace(_options(root_dir, "goto-arrive"), render_mode=RenderMode.WINDOW)
+
+    try:
+        result = _run(options)
+    finally:
+        pyplot.close("all")
+
+    assert result.exit_code() == 0
+    assert draw_count > 0
+
+
+@pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
 def test_closing_the_window_ends_the_run(root_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     matplotlib.use("Agg")
     step_count = 0
