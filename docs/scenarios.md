@@ -1,6 +1,6 @@
 # Scenarios
 
-A scenario is a YAML file that sets up one run. All fields are checked when the file loads, and unknown fields are an error. This is `scenarios/stop-interrupts-goto.yaml`:
+A scenario is a YAML file that sets up one run. The sim checks all fields when it loads the file, and an unknown field is an error. This is `scenarios/stop-interrupts-goto.yaml`:
 
 ```yaml
 name: stop-interrupts-goto
@@ -30,14 +30,16 @@ checks:
 
 Shipped scenarios:
 
-| File                                  | Purpose                                                                   |
-| ------------------------------------- | ------------------------------------------------------------------------- |
-| `scenarios/idle.yaml`                 | Default. The robot waits in front of the dock for ARCL commands.          |
-| `scenarios/goto-arrive.yaml`          | Drives from "Infront Of Dock" to Stage and checks the arrival.            |
-| `scenarios/obstacles-block-path.yaml` | A box blocks the path until 8 s, then a cart crosses it.                  |
-| `scenarios/people-cross-path.yaml`    | Five people walk across the robot's path.                                 |
-| `scenarios/reroute-around-box.yaml`   | A box stands on the path to Stage. The robot plans around it and arrives. |
-| `scenarios/stop-interrupts-goto.yaml` | A stop cuts a goto while it drives.                                       |
+| File                                      | Purpose                                                                                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scenarios/idle.yaml`                     | Default. The robot waits in front of the dock for ARCL commands.                                                                            |
+| `scenarios/goto-arrive.yaml`              | Drives from "Infront Of Dock" to Stage and checks the arrival.                                                                              |
+| `scenarios/goto-past-forbidden-area.yaml` | Drives from Stage to HallwayMid. The shortest path touches the corner of a forbidden area, so the robot must keep its body out of the area. |
+| `scenarios/goto-tight-spot.yaml`          | A `gotoPoint` to a point 427 mm from a row of map points. The robot must plan there with the map plan radius.                               |
+| `scenarios/obstacles-block-path.yaml`     | A box blocks the path until 8 s, then a cart crosses it.                                                                                    |
+| `scenarios/people-cross-path.yaml`        | Five people walk across the robot's path.                                                                                                   |
+| `scenarios/reroute-around-box.yaml`       | A box stands on the path to Stage. The robot plans around it and arrives.                                                                   |
+| `scenarios/stop-interrupts-goto.yaml`     | A stop cuts a goto while it drives.                                                                                                         |
 
 ## Obstacles
 
@@ -66,11 +68,11 @@ obstacles:
 
 People walk around boxes. Carts drive their path and do not avoid the robot, people or boxes.
 
-A person without `goal` wanders. It walks to a random point that it can see in a straight line, 1 m to 10 m away, with room to stand and outside forbidden areas. It picks the next point when it arrives, or after 25 s on one point (for example when a box or a crowd holds it up). A wanderer cannot have a `group`. The walking speed range (0.8 m/s to 1.4 m/s) is a placeholder until recorded data exists.
+A person without `goal` wanders. It walks to a random point 1 m to 10 m away. The point is in a straight line of sight, has room to stand, and is outside forbidden areas. The person picks the next point when it arrives. It also picks a new point after 25 s on one point, for example when a box or a crowd stops it. A wanderer cannot have a `group`. The walking speed range (0.8 m/s to 1.4 m/s) is a placeholder until recorded data exists.
 
 People avoid map walls, boxes and other people. They do not avoid the robot or carts.
 
-The robot stops in front of an obstacle on its path. When the path stays blocked for 1 s, the robot plans a new path around the laser hits, and tries again each second while it stays blocked. These plans do not reset the map failure rules: a robot that makes no progress for `SecsToFail` replans, and fails after `NumTimesToReplan` such replans.
+The robot stops in front of an obstacle on its path. When the path stays blocked for 1 s, the robot plans a new path around the laser hits. It tries again each second while the path stays blocked. These plans do not reset the map failure rules: a robot that makes no progress for `SecsToFail` replans, and fails after `NumTimesToReplan` such replans.
 
 A self test in free run mode exits with the check result:
 

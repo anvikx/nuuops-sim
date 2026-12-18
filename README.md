@@ -2,12 +2,12 @@
 
 A simulated Omron LD-90 mobile robot that speaks ARCL over TCP. NuuOps (or any ARCL client) connects to it and controls it the same way as the real robot.
 
-The simulator loads a real MobilePlanner map, plans and follows paths, simulates the drive base, lasers and localization score, moves people with a social force model, and sends the ARCL replies and events that the robot sends. It can also write sensor entities to a FIWARE Orion-LD broker.
+The simulator loads a real MobilePlanner map and plans and follows paths. It simulates the drive base, the lasers and the localization score, and it moves people with a social force model. It sends the same ARCL replies and events as the robot. It can also write sensor entities to a FIWARE Orion-LD broker.
 
 ## Features
 
 * ARCL TCP server with password login, on port 7171 by default.
-* Goal, point and route navigation on an ARIA `.map` file, with a global planner on an inflated occupancy grid and a path follower. Walls, scan points and forbidden areas are inflated by the map plan radius (half the robot width, or the turn radius when `UseRadiusForPlan` is true) on `PlanRes` cells, and paths keep the map's `PlanFreeSpace` from obstacles where there is room. While driving, each arc keeps the footprint plus `SideClearanceAtSlowSpeed`/`FastSpeed` off the laser hits. A robot blocked on its path plans around what its lasers see.
+* Goal, point and route navigation on an ARIA `.map` file, with a global planner on an inflated occupancy grid and a path follower. The planner inflates walls, scan points and forbidden areas by the map plan radius on `PlanRes` cells. The plan radius is half the robot width, or the turn radius when `UseRadiusForPlan` is true. Where there is room, paths keep the map's `PlanFreeSpace` from obstacles. While driving, each arc keeps the footprint plus `SideClearanceAtSlowSpeed`/`FastSpeed` off the laser hits. A robot blocked on its path plans around what its lasers see.
 * A drive base with velocity limits, acceleration ramps, emergency deceleration and a command watchdog.
 * 2D lasers ray cast in IR-SIM with seeded range noise, and a localization score that compares the scan with the map.
 * People that walk between points with a social force model (pysocialforce).
@@ -53,6 +53,8 @@ NuuOps can then read the goals and routes from the map and send goto, patrol, st
 
 ## Documentation
 
+New developers: read [Architecture](docs/architecture.md), [Development](docs/development.md) and [Project status and handoff](docs/handoff.md) first.
+
 | Document                                              | Content                                                                 |
 | ----------------------------------------------------- | ----------------------------------------------------------------------- |
 | [Sim window and keyboard driving](docs/sim-window.md) | The `--view` window, keyboard driving, obstacles placed with the mouse. |
@@ -64,9 +66,11 @@ NuuOps can then read the goals and routes from the map and send goto, patrol, st
 | [FIWARE writer](docs/fiware.md)                       | NGSI-LD entities written to Orion-LD.                                   |
 | [MQTT telemetry](docs/mqtt.md)                        | Topics, payloads, local broker setup.                                   |
 | [Robot profile and maps](docs/robot-profile.md)       | Map file and robot values with their sources.                           |
-| [Architecture](docs/architecture.md)                  | Tick loop, tick order, layers, project layout.                          |
+| [Architecture](docs/architecture.md)                  | Tick loop, command path, layers, ports, run log, project layout.        |
 | [Docker](docs/docker.md)                              | Image build, container runs, compose.                                   |
-| [Development](docs/development.md)                    | Setup and the full check, as in CI.                                     |
+| [Development](docs/development.md)                    | Setup, the full check, the rules that CI enforces, tests, debugging.    |
+| [Extending the sim](docs/extending.md)                | Files to change to add an ARCL command, fault, scenario, check, engine. |
+| [Project status and handoff](docs/handoff.md)         | What works, open work, blocked items, open questions and risks.         |
 | [Known limitations](docs/known-limitations.md)        | What the sim does not do, and behaviour that is assumed.                |
 
 ## Contributing
