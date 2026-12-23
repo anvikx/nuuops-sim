@@ -14,6 +14,8 @@ from nuuops_sim.app.sim_options import SimOptions
 from nuuops_sim.config.config_load_error import ConfigLoadError
 from nuuops_sim.engine import DEFAULT_TRAIL_S, RenderMode
 from nuuops_sim.protocol.arcl_server import DEFAULT_ARCL_PORT
+from nuuops_sim.protocol.arnet_credentials import ArnetCredentials
+from nuuops_sim.protocol.arnet_settings import ArnetSettings
 from nuuops_sim.protocol.mqtt_settings import MqttSettings
 from nuuops_sim.scenario.scenario_result import ScenarioResult
 
@@ -28,6 +30,11 @@ MQTT_PASSWORD_ENV_NAME = "NUUOPS_SIM_MQTT_PASSWORD"  # noqa: S105
 # Relative to --root. docker/mqtt/make-secrets.sh writes it.
 DEFAULT_MQTT_CA_PATH = Path("docker") / "mqtt" / "secrets" / "ca.crt"
 DEFAULT_ARCL_HOST = "127.0.0.1"
+# Environment only, as for MQTT. No default: the sim never uses a login nobody chose, and
+# never the login of the robot.
+ARNET_USERNAME_ENV_NAME = "NUUOPS_SIM_ARNET_USERNAME"
+ARNET_PASSWORD_ENV_NAME = "NUUOPS_SIM_ARNET_PASSWORD"  # noqa: S105
+DEFAULT_ARNET_HOST = "127.0.0.1"
 EXIT_CODE_INTERRUPTED = 130
 EXIT_CODE_BAD_INPUT = 2
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -66,6 +73,14 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--arcl-host", default=DEFAULT_ARCL_HOST)
     parser.add_argument("--arcl-port", type=int, default=DEFAULT_ARCL_PORT)
+    parser.add_argument(
+        "--arnet-port",
+        type=int,
+        default=None,
+        help="enables the ArNetworking scan server (the robot uses 7272), login from"
+        f" {ARNET_USERNAME_ENV_NAME} and {ARNET_PASSWORD_ENV_NAME}",
+    )
+    parser.add_argument("--arnet-host", default=DEFAULT_ARNET_HOST)
     parser.add_argument("--run-log", type=Path, default=None, help="default: runs/<scenario>.jsonl")
     parser.add_argument("--orion-url", default=None, help="enables the Orion-LD writer")
     parser.add_argument(
@@ -124,6 +139,18 @@ def _mqtt_settings(args: argparse.Namespace) -> MqttSettings | None:
     return settings
 
 
+def _arnet_settings(args: argparse.Namespace) -> ArnetSettings | None:
+    """Raises ValueError for a missing login or a bad port, so no run starts half set up."""
+    if args.arnet_port is None:
+        return None
+    username = os.environ.get(ARNET_USERNAME_ENV_NAME)
+    password = os.environ.get(ARNET_PASSWORD_ENV_NAME)
+    if not username or not password:
+        msg = f"--arnet-port needs {ARNET_USERNAME_ENV_NAME} and {ARNET_PASSWORD_ENV_NAME}"
+        raise ValueError(msg)
+    return ArnetSettings(args.arnet_host, args.arnet_port, ArnetCredentials(username, password))
+
+
 def _summary(result: ScenarioResult) -> str:
     lines = [f"scenario {result.scenario_name}"]
     for outcome in result.outcomes:
@@ -147,6 +174,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     logging.getLogger(SIM_LOGGER_NAME).setLevel(args.log_level)
     try:
         mqtt_settings = _mqtt_settings(args)
+        arnet_settings = _arnet_settings(args)
     except ValueError as error:
         sys.stderr.write(f"cannot start: {error}\n")
         return EXIT_CODE_BAD_INPUT
@@ -160,6 +188,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         run_log_path=args.run_log,
         orion_url=args.orion_url,
         mqtt_settings=mqtt_settings,
+        arnet_settings=arnet_settings,
         control_host=args.control_host,
         control_port=args.control_port,
         is_paused_at_start=args.start_paused,

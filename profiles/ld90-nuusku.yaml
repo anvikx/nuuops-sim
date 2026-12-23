@@ -79,6 +79,8 @@ task_blocked_fail_s: {value: 2, source: from_robot}
 # Slow down when localization is poor.
 slow_down_localization_score_threshold: {source: map, parameter: "Localization settings/SlowDownMaxThreshold"}
 slow_down_min_linear_velocity_mm_s: {source: map, parameter: "Localization settings/SlowDownTransVelMin"}
+# At or above this score the robot counts as localized (getLocState on the ArNetworking port).
+localization_pass_score: {source: map, parameter: "Localization settings/PassThreshold"}
 
 # Docking speeds (Parent=Docking, map:509 and map:512).
 docking_linear_velocity_mm_s: {source: map, parameter: "Docking/TranslationalSpeed"}
@@ -125,6 +127,7 @@ lasers:
     # LaserIgnore -63:-180,180:63 (map:738) keeps -63 to 63, so 126 degrees are used.
     fov_deg: {value: 126, source: assumed}
     ignored_sectors_deg: [[-63, -180], [180, 63]]
-    beam_count: {value: 127, source: assumed}
+    # A live read on 2026-11-12 (lidar-slam.md) showed a step of about 2.7 degrees: 126 / 2.7.
+    beam_count: {value: 47, source: from_record}
     max_range_mm: {value: 4000, source: assumed}
     scan_rate_hz: {value: 15, source: assumed}

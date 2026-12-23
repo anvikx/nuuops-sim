@@ -28,6 +28,12 @@ from nuuops_sim.protocol import (
     ArclEventRelay,
     ArclLineFormatter,
     ArclServer,
+    ArnetCatalog,
+    ArnetRequestHandler,
+    ArnetServer,
+    LaserCurrentHandler,
+    LocStateHandler,
+    UpdateNumbersHandler,
 )
 from nuuops_sim.protocol.fiware_connection import FiwareConnection
 from nuuops_sim.protocol.fiware_entity_ids import FiwareEntityIds
@@ -94,6 +100,7 @@ class SimApplication:
     def __init__(self, options: SimOptions) -> None:
         self._options = options
         self._control_bound_port: int | None = None
+        self._arnet_bound_port: int | None = None
 
     async def run(self) -> ScenarioResult:
         """Start the servers, run the tick loop, and always stop them and close the log."""
@@ -114,6 +121,11 @@ class SimApplication:
         """The port the control API listens on, or None while it is off or not started."""
         return self._control_bound_port
 
+    @property
+    def arnet_bound_port(self) -> int | None:
+        """The port the ArNetworking server listens on, or None while it is off or not started."""
+        return self._arnet_bound_port
+
     async def _start(self, graph: SimGraph) -> None:
         await graph.server.start()
         if graph.control_api is not None:
@@ -124,6 +136,10 @@ class SimApplication:
         if graph.mqtt_publisher is not None:
             graph.mqtt_publisher.start()
         self._prepare_first_snapshot(graph)
+        # After the first snapshot: a one-shot request is answered at once, also before tick 1.
+        if graph.arnet_server is not None:
+            await graph.arnet_server.start()
+            self._arnet_bound_port = graph.arnet_server.bound_port
         if self._options.is_paused_at_start:
             graph.runtime.pause()
 
@@ -144,6 +160,8 @@ class SimApplication:
             await graph.entity_writer.stop()
         if graph.control_api is not None:
             await graph.control_api.stop()
+        if graph.arnet_server is not None:
+            await graph.arnet_server.stop()
         await graph.server.stop()
         graph.run_log.close()
 
@@ -187,7 +205,12 @@ class SimApplication:
         server = self._build_server(inbox)
         formatter = ArclLineFormatter()
         executor = ArclCommandExecutor(
-            robot.navigation, robot.telemetry_source, world, server, formatter
+            robot.navigation,
+            robot.telemetry_source,
+            world,
+            robot.range_devices,
+            server,
+            formatter,
         )
         self._relay_events(robot, server, formatter)
 
@@ -196,6 +219,7 @@ class SimApplication:
         runner = self._build_scenario(spec, robot, server, targets, formatter)
         hooks = self._build_hooks(spec, runner, inbox, obstacles)
         entity_writer = self._build_entity_writer(robot.telemetry_source)
+        arnet_server = self._build_arnet_server(robot, profile)
         participants = TickParticipants(
             inbox,
             executor,
@@ -205,7 +229,7 @@ class SimApplication:
             robot.engine,
             robot.sensors,
             server,
-            self._after_sensor_steppers(robot, placer, entity_writer, mqtt_publisher),
+            self._after_sensor_steppers(robot, placer, entity_writer, mqtt_publisher, arnet_server),
             robot.manual_driver,
             robot.frame_drawer,
         )
@@ -224,6 +248,7 @@ class SimApplication:
             entity_writer,
             mqtt_publisher,
             control_api,
+            arnet_server,
         )
 
     def _build_people(
@@ -290,8 +315,14 @@ class SimApplication:
         placer: ClickedObstaclePlacer | None,
         entity_writer: SensorEntityWriter | None,
         mqtt_publisher: MqttTelemetryPublisher | None,
+        arnet_server: ArnetServer | None,
     ) -> tuple[AfterSensorStepper, ...]:
-        steppers: list[AfterSensorStepper] = [robot.docking, robot.telemetry_source]
+        steppers: list[AfterSensorStepper] = [
+            robot.docking,
+            robot.telemetry_source,
+            # Before the protocol steppers, which send the points of this tick.
+            robot.range_devices,
+        ]
         if robot.planned_path_view is not None:
             steppers.append(robot.planned_path_view)
         # Only with the sim window, where obstacles can be placed with the mouse.
@@ -303,6 +334,9 @@ class SimApplication:
         # MQTT is opt in too (--mqtt-url), and also reads the snapshot.
         if mqtt_publisher is not None:
             steppers.append(mqtt_publisher)
+        # ArNetworking is opt in (--arnet-port). It sends the scan points and the snapshot.
+        if arnet_server is not None:
+            steppers.append(arnet_server)
         return tuple(steppers)
 
     def _build_control_api(
@@ -339,6 +373,23 @@ class SimApplication:
         return MqttTelemetryPublisher(
             telemetry, connection, MqttPayloadBuilder(formatter), MqttDeviceClock(WallClock().now)
         )
+
+    def _build_arnet_server(self, robot: RobotParts, profile: RobotProfile) -> ArnetServer | None:
+        settings = self._options.arnet_settings
+        if settings is None:
+            return None
+        telemetry = robot.telemetry_source
+        pass_score = profile.localization_pass_score.require("localization_pass_score")
+        handlers: list[ArnetRequestHandler] = [
+            LaserCurrentHandler(robot.range_devices, device_name)
+            for device_name in robot.range_devices.device_names()
+        ]
+        handlers += [UpdateNumbersHandler(telemetry), LocStateHandler(telemetry, pass_score)]
+        # Only the lasers of this profile are listed. A laser with no robot catalog entry
+        # fails in ArnetServer, at start, with both name lists in the error.
+        served_names = {handler.name for handler in handlers}
+        catalog = ArnetCatalog.of_served_entries(served_names)
+        return ArnetServer(settings.host, settings.port, settings.credentials, handlers, catalog)
 
     def _build_pacer(self) -> Pacer:
         if self._options.mode is RunMode.REAL_TIME:

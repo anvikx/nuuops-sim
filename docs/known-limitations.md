@@ -2,6 +2,9 @@
 
 * Only the commands in [ARCL interface](arcl.md) exist.
 * `mapObjectInfo` with an unknown name sends no end line.
+* `rangeDeviceGetCurrent` with an unknown device name gives a `CommandErrorDescription:` line. This reply is assumed, as is the reply for a scan with no points (the prefix and the device name only).
+* A scan read before the first tick has no points, on ARCL and on ArNetworking. The engine measures the first ranges in its first step.
+* The goal occupied rule sees only laser hits within half the robot width (250 mm) of the target. With a 600 mm box centred on the target, a 40 s run gave no failure line: the robot stopped in front of the box.
 * `doTask` has only `move`, `setHeading` and `deltaHeading`. `move` does not check forbidden areas.
 * A reverse `move` is assumed: speed, clearance behind and the map stop. It does not see boxes, carts or people behind the robot.
 * The `Failed doing task` line is assumed. No failed task was read on the robot.
@@ -13,3 +16,21 @@
 * The battery fills to 100% at once when it drains to `battery_refill_percent` (30% in `ld90-nuusku.yaml`). The robot docks itself at 25% instead. Remove the field for a drain to empty.
 * Some profile values are `assumed`, for example laser range noise. They are not measured on the robot.
 * In the window, a key held while the window loses focus keeps driving until you press and release it again. Matplotlib has no focus lost event.
+
+## ArNetworking
+
+The [ArNetworking scan server](arnetworking.md) follows one traffic capture from the robot. These points are assumed, because the capture does not show them:
+
+* The catalog has only `getLocState`, `updateNumbers` and one `<laser>Current` entry for each laser of the profile. The robot has about 1000 entries. A client that needs another entry (for example `Laser_1Cumulative` or the DataStore) does not get it.
+* The sim sends no reply to an unknown request number or to a served request that has a payload. The reply of the robot is not known.
+* The layouts of `REQUEST` and `REQUEST_STOP` are not in the capture as bytes. They are the layouts that the NuuOps scan client sends. A 200 ms `REQUEST` for `updateNumbers` gave 10 replies in 2 s on the robot. Periodic laser requests were not recorded. The intervals 0 and -1 are assumed.
+* The reply for a scan with no points is the count 0 only (`00 00 00 00`).
+* `getLocState` has state 0 (initialized) at or above the pass score and state 2 (lost) below it. The state values and the score scale are from the catalog text of the robot. The pass score rule is assumed, and the sim never sends state 1 or 3.
+* `updateNumbers` has the sideways speed at 0, and temperature -128 when the profile has no temperature.
+* The meaning of packet 7 at the end of the catalog is not known. The sim sends it empty, as in the capture.
+* The salt has 13 letters and digits. The two key numbers in `INTRODUCTION` are random and the sim does not use them. The port in `INTRODUCTION` is the listen port.
+* The sim checks the checksum of each client packet. It is not known if the robot does.
+* There is no UDP. A client must send `TCP_ONLY`.
+* The scan and the pose in `updateNumbers` are from the same tick. On the robot they can be from different times.
+* Replies come at the end of a tick, so the timing has a grain of 100 ms. The robot sent late bursts and duplicate scans. The sim sends neither.
+* The 10 mm laser range noise is an assumed profile value. It is not compared with a robot capture.

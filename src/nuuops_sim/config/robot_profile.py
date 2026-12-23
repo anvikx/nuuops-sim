@@ -54,6 +54,7 @@ class RobotProfile(BaseModel):
     task_blocked_fail_s: PositiveSourcedFloat
     slow_down_localization_score_threshold: PositiveSourcedFloat
     slow_down_min_linear_velocity_mm_s: PositiveSourcedFloat
+    localization_pass_score: PositiveSourcedFloat
     docking_linear_velocity_mm_s: PositiveSourcedFloat
     docking_angular_velocity_deg_s: PositiveSourcedFloat
     battery_capacity_wh: PositiveSourcedFloat

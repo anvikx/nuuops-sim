@@ -14,15 +14,7 @@ class LaserHitMapper:
 
     def world_hits_mm(self, pose: Pose) -> NDArray[np.float64]:
         """Shape (N, 2). Empty before the first scan: no scan means no known obstacle."""
-        robot_hits_mm = self.robot_hits_mm()
-        heading_rad = np.radians(pose.heading_deg)
-        cosine, sine = np.cos(heading_rad), np.sin(heading_rad)
-        return np.column_stack(
-            [
-                pose.x_mm + robot_hits_mm[:, 0] * cosine - robot_hits_mm[:, 1] * sine,
-                pose.y_mm + robot_hits_mm[:, 0] * sine + robot_hits_mm[:, 1] * cosine,
-            ]
-        )
+        return pose.to_map_mm(self.robot_hits_mm())
 
     def robot_hits_mm(self) -> NDArray[np.float64]:
         """Shape (N, 2) in the robot frame, x ahead. Empty before the first scan."""

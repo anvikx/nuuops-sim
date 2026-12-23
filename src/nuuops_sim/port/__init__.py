@@ -5,6 +5,7 @@ from nuuops_sim.port.mqtt_fault_target import MqttFaultTarget
 from nuuops_sim.port.navigation_fault_target import NavigationFaultTarget
 from nuuops_sim.port.navigation_port import NavigationPort
 from nuuops_sim.port.obstacle_target import ObstacleTarget
+from nuuops_sim.port.range_device_port import RangeDevicePort
 from nuuops_sim.port.sensor_fault_target import SensorFaultTarget
 from nuuops_sim.port.sensor_port import SensorPort
 from nuuops_sim.port.sim_engine_port import SimEnginePort
@@ -18,6 +19,7 @@ __all__ = [
     "NavigationFaultTarget",
     "NavigationPort",
     "ObstacleTarget",
+    "RangeDevicePort",
     "SensorFaultTarget",
     "SensorPort",
     "SimEnginePort",

@@ -2,6 +2,7 @@ import asyncio
 
 from arcl_rig import (
     FakeNavigationPort,
+    FakeRangeDevicePort,
     FakeTelemetryPort,
     make_telemetry,
     make_world,
@@ -29,6 +30,7 @@ def test_goto_over_tcp_ends_in_going_to_then_arrived() -> None:
                 navigation,
                 FakeTelemetryPort(make_telemetry()),
                 make_world(),
+                FakeRangeDevicePort(),
                 rig.server,
                 formatter,
             )

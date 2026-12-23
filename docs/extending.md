@@ -51,6 +51,16 @@ There is one check type, `arcl_lines_in_order`. A new type needs:
 4. `app/sim_application.py`, `_build_scenario`: build the evaluator for each check of the new type. A check that reads ARCL lines must also get them from the server and from the `ScriptedWireTap`.
 5. Tests in `tests/unit/scenario/` and `tests/unit/config/`. Docs in [Scenarios](scenarios.md).
 
+## ArNetworking request
+
+Example: serve `Laser_1Cumulative`. Take the number, the texts and the payload layout from a capture of the robot. Do not invent them.
+
+1. `protocol/arnet_catalog.py`: add an `ArnetCatalogEntry` to `SERVED_ENTRIES` with the number, name, description, argument and return texts, group and flags of the robot.
+2. `protocol/<name>_handler.py`: a class with a `name` property (the catalog name) and `reply_payload()`. Make the payload with `ArnetPayloadWriter`. Read robot state only through a port. Copy `protocol/laser_current_handler.py`.
+3. `app/sim_application.py`, `_build_arnet_server`: add the handler to the list. The server refuses a handler list that does not match the catalog one to one.
+4. Tests in `tests/protocol/`: the payload bytes against the capture, and one request through `arnet_rig.py`.
+5. Docs: add a row to [ArNetworking scan server](arnetworking.md) and update [Known limitations](known-limitations.md#arnetworking).
+
 ## Robot profile or map
 
 Put the files in `profiles/` and `maps/` and name them in a scenario (`robot_profile_name`, `map_name`). For each profile value, give a source tag. For a `map` source, name the `ConfigParam` as `"Parent/Name"`. See [Robot profile and maps](robot-profile.md).

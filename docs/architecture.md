@@ -27,7 +27,7 @@ Tick order:
 4. Move the people and carts and pass all obstacle poses to the engine.
 5. Navigation sets the drive command, and the body applies limits, ramps and the watchdog.
 6. The engine steps the world.
-7. Sensors read the new world. Then docking, telemetry, the Orion-LD writer and the MQTT publisher step.
+7. Sensors read the new world. Then docking, telemetry, the Orion-LD writer, the MQTT publisher and the ArNetworking server step.
 8. Navigation judges the result (arrival, failure, end of a stop).
 9. Flush ARCL output, write the tick record, evaluate checks.
 10. On every 2nd tick, redraw the window (window only). This step is last, because a draw blocks the event loop and the replies of the tick are already sent.
@@ -68,7 +68,7 @@ From top to bottom. A layer imports only the layers below it. import-linter enfo
 | `app`                       | Composition root and CLI. The only place that builds objects.                         |
 | `api`                       | HTTP control API.                                                                     |
 | `scenario`, `runtime`       | Scenario runner and checks. Tick loop, clock, pacer, seeds.                           |
-| `protocol`                  | ARCL server, parser, formatter. NGSI-LD writer. Reaches the robot only through ports. |
+| `protocol`                  | ARCL server, parser, formatter. NGSI-LD writer. ArNetworking server (`arnet_*`). Reaches the robot only through ports. |
 | `service`, `engine`         | Robot models. The IR-SIM adapter, the only code that imports IR-SIM.                  |
 | `importer`, `config`, `log` | Map importer, YAML config, run log.                                                   |
 | `port`                      | Abstract interfaces between layers.                                                   |

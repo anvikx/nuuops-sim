@@ -1,0 +1,19 @@
+# A box stands on a gotoPoint target on open floor. The robot drives to the target and fails
+# when it comes within GoalOccupiedFailDistance (1000 mm, from the map) of it. The box is
+# 300 mm square: the rule sees only laser hits within half the robot width (250 mm) of the
+# target. With --arnet-port, Laser_1Current shows the south face of the box.
+name: scan-goal-occupied
+seed: 1
+map_name: robomo
+robot_profile_name: ld90-nuusku
+start_pose: {x_mm: 5892, y_mm: -2549, heading_deg: 88.013863}  # goal "Infront Of Dock"
+obstacles:
+  - at_s: 0
+    body: {type: box, id: box-1, pose: {x_mm: 6000, y_mm: -300, heading_deg: 0}, length_mm: 300, width_mm: 300}
+faults: []
+commands:
+  - {at_s: 0, line: "gotoPoint 6000 -300 90"}
+checks:
+  - type: arcl_lines_in_order
+    lines: ["Going to point 6000 -300", "Error: Cannot find path"]
+    within_s: 10

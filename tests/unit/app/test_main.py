@@ -1,3 +1,4 @@
+import hashlib
 import logging
 from pathlib import Path
 
@@ -5,6 +6,8 @@ import pytest
 
 from nuuops_sim.app import main as main_module
 from nuuops_sim.app.main import (
+    ARNET_PASSWORD_ENV_NAME,
+    ARNET_USERNAME_ENV_NAME,
     DEFAULT_SCENARIO_PATH,
     EXIT_CODE_BAD_INPUT,
     MQTT_PASSWORD_ENV_NAME,
@@ -241,3 +244,80 @@ def test_missing_mqtt_ca_file_exits_with_bad_input_code(
 
     assert exit_code == EXIT_CODE_BAD_INPUT
     assert str(missing_ca) in capsys.readouterr().err
+
+
+ARNET_SECRET = "arnet-from-the-environment"  # noqa: S105
+
+
+def _set_arnet_login(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(ARNET_USERNAME_ENV_NAME, "sim")
+    monkeypatch.setenv(ARNET_PASSWORD_ENV_NAME, ARNET_SECRET)
+
+
+def test_arnet_server_is_off_without_its_port_option(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The login in the environment alone must not open a port.
+    _set_arnet_login(monkeypatch)
+    seen_options: list[SimOptions] = []
+    monkeypatch.setattr(main_module, "SimApplication", _recorder_of(seen_options))
+
+    main(["--root", str(tmp_path)])
+
+    assert seen_options[0].arnet_settings is None
+
+
+def test_arnet_login_comes_from_the_environment_and_the_host_is_loopback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _set_arnet_login(monkeypatch)
+    seen_options: list[SimOptions] = []
+    monkeypatch.setattr(main_module, "SimApplication", _recorder_of(seen_options))
+
+    main(["--root", str(tmp_path), "--arnet-port", "17272"])
+
+    settings = seen_options[0].arnet_settings
+    assert settings is not None
+    assert (settings.host, settings.port) == ("127.0.0.1", 17272)
+    digest = hashlib.md5(f"salt{ARNET_SECRET}".encode(), usedforsecurity=False).digest()
+    assert settings.credentials.matches("sim", "salt", digest)
+    assert ARNET_SECRET not in repr(seen_options[0])
+
+
+@pytest.mark.parametrize("missing_name", [ARNET_USERNAME_ENV_NAME, ARNET_PASSWORD_ENV_NAME])
+def test_arnet_port_without_login_exits_with_bad_input_code(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    missing_name: str,
+) -> None:
+    _set_arnet_login(monkeypatch)
+    monkeypatch.delenv(missing_name)
+
+    exit_code = main(["--root", str(tmp_path), "--arnet-port", "17272"])
+
+    assert exit_code == EXIT_CODE_BAD_INPUT
+    assert missing_name in capsys.readouterr().err
+
+
+def test_arnet_port_outside_the_tcp_range_exits_with_bad_input_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _set_arnet_login(monkeypatch)
+
+    exit_code = main(["--root", str(tmp_path), "--arnet-port", "70000"])
+
+    assert exit_code == EXIT_CODE_BAD_INPUT
+    assert "70000" in capsys.readouterr().err
+
+
+def test_help_names_the_environment_variables_of_the_arnet_login(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # The login has no option, so the help text is where an operator learns the names.
+    with pytest.raises(SystemExit):
+        main(["--help"])
+
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert ARNET_USERNAME_ENV_NAME in help_text
+    assert ARNET_PASSWORD_ENV_NAME in help_text

@@ -18,6 +18,7 @@ The simulator loads a real MobilePlanner map and plans and follows paths. It sim
 * An optional HTTP control API to pause, step, stop, inject faults, add or remove obstacles and read the run log.
 * An optional writer for NGSI-LD sensor entities in Orion-LD.
 * Optional MQTT telemetry over TLS: pose, status and localization score, on the topics NuuOps reads.
+* Optional ArNetworking server: the laser scans in map coordinates, as the robot gives them on TCP 7272.
 * An optional live view in the IR-SIM window, with keyboard driving and obstacles placed with the mouse.
 * Repeatable runs: one seed per scenario, a virtual clock, and a JSON Lines run log.
 
@@ -65,6 +66,7 @@ New developers: read [Architecture](docs/architecture.md), [Development](docs/de
 | [Control API](docs/control-api.md)                    | HTTP endpoints to pause, step, stop, add faults and obstacles.          |
 | [FIWARE writer](docs/fiware.md)                       | NGSI-LD entities written to Orion-LD.                                   |
 | [MQTT telemetry](docs/mqtt.md)                        | Topics, payloads, local broker setup.                                   |
+| [ArNetworking scan server](docs/arnetworking.md)      | Laser scans on the binary protocol of TCP 7272.                         |
 | [Robot profile and maps](docs/robot-profile.md)       | Map file and robot values with their sources.                           |
 | [Architecture](docs/architecture.md)                  | Tick loop, command path, layers, ports, run log, project layout.        |
 | [Docker](docs/docker.md)                              | Image build, container runs, compose.                                   |

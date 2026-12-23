@@ -17,6 +17,7 @@ from nuuops_sim.model.forced_docking_state import ForcedDockingState
 from nuuops_sim.model.goal import Goal
 from nuuops_sim.model.patrol_mode import PatrolMode
 from nuuops_sim.model.pose import Pose
+from nuuops_sim.model.range_points import RangePoints
 from nuuops_sim.model.robot_activity import RobotActivity
 from nuuops_sim.model.robot_task import RobotTask
 from nuuops_sim.model.robot_telemetry import RobotTelemetry
@@ -24,6 +25,7 @@ from nuuops_sim.model.route import Route
 from nuuops_sim.model.twist import Twist
 from nuuops_sim.model.world_model import WorldModel
 from nuuops_sim.port.navigation_port import NavigationPort
+from nuuops_sim.port.range_device_port import RangeDevicePort
 from nuuops_sim.port.telemetry_port import TelemetryPort
 from nuuops_sim.protocol import (
     ArclCommand,
@@ -114,6 +116,20 @@ class FakeTelemetryPort(TelemetryPort):
 
     def snapshot(self) -> RobotTelemetry:
         return self._telemetry
+
+
+class FakeRangeDevicePort(RangeDevicePort):
+    """Serves fixed map points per device name."""
+
+    def __init__(self, points_by_device: dict[str, list[tuple[int, int]]] | None = None) -> None:
+        self._points_by_device = points_by_device or {}
+
+    def device_names(self) -> tuple[str, ...]:
+        return tuple(self._points_by_device)
+
+    def current_points(self, device_name: str) -> RangePoints:
+        points = self._points_by_device[device_name]
+        return RangePoints(device_name, 0, np.array(points, dtype=np.int64).reshape(-1, 2))
 
 
 def make_telemetry() -> RobotTelemetry:

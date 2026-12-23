@@ -1,9 +1,9 @@
 import math
 
 import numpy as np
-from numpy.typing import NDArray
 
 from nuuops_sim.model import LaserScan, LaserSpec, LocalizationEstimate, Pose
+from nuuops_sim.service.ignored_sectors import is_ignored
 from nuuops_sim.service.static_map_ray_caster import StaticMapRayCaster
 
 # All tuning values below are assumed until calibration against recorded robot data (T081).
@@ -18,10 +18,6 @@ MAX_RANGE_MARGIN_MM = 1.0
 HOLD_TOLERANCE_S = 1e-9
 MIN_SCORE = 0.0
 MAX_SCORE = 1.0
-
-
-def _wrap_deg_array(angles_deg: NDArray[np.float64]) -> NDArray[np.float64]:
-    return (angles_deg + 180.0) % 360.0 - 180.0
 
 
 class LocalizationScoreModel:
@@ -106,20 +102,10 @@ class LocalizationScoreModel:
             scan.angles_deg + pose.heading_deg,
             laser.max_range_mm,
         )
-        is_valid = (scan.ranges_mm < laser.max_range_mm - MAX_RANGE_MARGIN_MM) & ~self._is_ignored(
+        is_valid = (scan.ranges_mm < laser.max_range_mm - MAX_RANGE_MARGIN_MM) & ~is_ignored(
             scan.angles_deg, laser
         )
         if not is_valid.any():
             return MIN_SCORE
         is_match = np.abs(scan.ranges_mm - expected_mm) <= self._match_tolerance_mm
         return float(np.mean(is_match[is_valid]))
-
-    def _is_ignored(self, angles_deg: NDArray[np.float64], laser: LaserSpec) -> NDArray[np.bool_]:
-        laser_frame_deg = _wrap_deg_array(angles_deg - laser.mount_heading_deg)
-        is_ignored = np.zeros(angles_deg.shape, dtype=np.bool_)
-        for start_deg, end_deg in laser.ignored_sectors_deg:
-            is_inside = (laser_frame_deg >= min(start_deg, end_deg)) & (
-                laser_frame_deg <= max(start_deg, end_deg)
-            )
-            is_ignored |= is_inside
-        return is_ignored

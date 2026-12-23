@@ -8,6 +8,7 @@ from nuuops_sim.service import (
     DockingController,
     ManualDriver,
     NavigationController,
+    RangeDeviceReader,
     RobotBody,
     RobotSensors,
     RobotTelemetrySource,
@@ -25,6 +26,7 @@ class RobotParts:
     battery: BatteryModel
     docking: DockingController
     telemetry_source: RobotTelemetrySource
+    range_devices: RangeDeviceReader
     # Only with the sim window, where keys can be held and the path drawn.
     manual_driver: ManualDriver | None
     planned_path_view: PlannedPathView | None

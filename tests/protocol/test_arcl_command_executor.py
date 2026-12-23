@@ -3,6 +3,7 @@ from arcl_rig import (
     STAGE_POSE,
     Client,
     FakeNavigationPort,
+    FakeRangeDevicePort,
     FakeTelemetryPort,
     Rig,
     make_telemetry,
@@ -29,6 +30,7 @@ def build_executor(rig: Rig, navigation: FakeNavigationPort) -> ArclCommandExecu
         navigation,
         FakeTelemetryPort(make_telemetry()),
         make_world(),
+        FakeRangeDevicePort(),
         rig.server,
         ArclLineFormatter(),
     )

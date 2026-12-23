@@ -242,6 +242,12 @@ def test_reroute_around_box_drives_beside_the_box(root_dir: Path) -> None:
     assert not through_box
 
 
+def test_goto_point_fails_when_a_box_stands_on_the_target(root_dir: Path) -> None:
+    result = _run(_options(root_dir, "scan-goal-occupied"))
+
+    assert result.exit_code() == 0
+
+
 def test_goto_reaches_a_spot_only_the_half_width_fits(root_dir: Path) -> None:
     result = _run(_options(root_dir, "goto-tight-spot"))
 

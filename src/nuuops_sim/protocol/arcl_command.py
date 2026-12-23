@@ -14,6 +14,7 @@ from nuuops_sim.protocol.one_line_status_command import OneLineStatusCommand
 from nuuops_sim.protocol.patrol_command import PatrolCommand
 from nuuops_sim.protocol.query_dock_status_command import QueryDockStatusCommand
 from nuuops_sim.protocol.query_motors_command import QueryMotorsCommand
+from nuuops_sim.protocol.range_device_command import RangeDeviceCommand
 from nuuops_sim.protocol.status_command import StatusCommand
 from nuuops_sim.protocol.stop_command import StopCommand
 from nuuops_sim.protocol.task_error_command import TaskErrorCommand
@@ -36,6 +37,7 @@ type ArclCommand = (
     | GetFaultsCommand
     | OneLineStatusCommand
     | MapObjectInfoCommand
+    | RangeDeviceCommand
     | UnknownCommand
     | MalformedCommand
     | TaskErrorCommand

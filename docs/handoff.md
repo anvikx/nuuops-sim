@@ -10,7 +10,7 @@ The sim lets NuuOps run against a simulated Omron LD-90 ("Nuusku") without the r
 
 * Phases 0 to 5 are done, except the items in [Open work](#open-work-in-order) and [Blocked](#blocked).
 * These parts work: tick loop and virtual clock, IR-SIM engine, people, ARCL server and commands, navigation with replanning, docking and battery.
-* These parts also work: localization score, FIWARE writer, MQTT telemetry, faults, control API, scenarios, Docker image and CI.
+* These parts also work: localization score, FIWARE writer, MQTT telemetry, laser scans on ARCL and ArNetworking, faults, control API, scenarios, Docker image and CI.
 * The sim window (`--view`) with keyboard driving and mouse placement of obstacles. PR #1 cut the redraw to 5 times a second.
 * The 7 shipped scenarios with checks pass in free run (checked on 2026-12-17). `idle.yaml` has no checks and waits for a client. CI runs `goto-arrive` in the container.
 * A stand-in client tested the sim side of the NuuOps connection. NuuOps itself did not connect to the sim yet (see [Blocked](#blocked)).
@@ -37,7 +37,7 @@ The sim lets NuuOps run against a simulated Omron LD-90 ("Nuusku") without the r
 Start these only when NuuOps needs them:
 
 * a camera fake (RTSP, ONVIF)
-* more ArNetworking data
+* more ArNetworking entries than the scans, `updateNumbers` and `getLocState`
 * an MQTT DataStore
 * VDA 5050 or ROS 2 plugins
 * a MuJoCo engine adapter, for a robot that needs physics
@@ -58,6 +58,7 @@ Some follow-up work is in the NuuOps repository:
 * **Unknown values.** For example `wheel_base_mm` has no value and waits for the LD-90 manual.
 * **IR-SIM upgrade.** The engine reads private IR-SIM fields. Keep the pin, and test the window after each upgrade. See [Development](development.md#code-facts-that-can-surprise-you).
 * **MQTT formats are assumed.** Rates, status words and the score format wait for a recording from the robot broker.
+* **ArNetworking is checked against one capture.** [Known limitations](known-limitations.md#arnetworking) lists the assumed points. Two Python client tools of NuuOps read the catalog and the scans from the sim. The Java scan client of NuuOps was not run against it.
 
 ## Where things are
 

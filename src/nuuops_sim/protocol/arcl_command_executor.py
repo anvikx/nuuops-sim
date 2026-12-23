@@ -5,6 +5,7 @@ from nuuops_sim.event.failed_going_to import FailedGoingTo
 from nuuops_sim.model.patrol_mode import PatrolMode
 from nuuops_sim.model.world_model import WorldModel
 from nuuops_sim.port.navigation_port import NavigationPort
+from nuuops_sim.port.range_device_port import RangeDevicePort
 from nuuops_sim.port.telemetry_port import TelemetryPort
 from nuuops_sim.protocol.arcl_command import ArclCommand
 from nuuops_sim.protocol.arcl_line_formatter import ArclLineFormatter
@@ -23,6 +24,7 @@ from nuuops_sim.protocol.one_line_status_command import OneLineStatusCommand
 from nuuops_sim.protocol.patrol_command import PatrolCommand
 from nuuops_sim.protocol.query_dock_status_command import QueryDockStatusCommand
 from nuuops_sim.protocol.query_motors_command import QueryMotorsCommand
+from nuuops_sim.protocol.range_device_command import RangeDeviceCommand
 from nuuops_sim.protocol.status_command import StatusCommand
 from nuuops_sim.protocol.stop_command import StopCommand
 from nuuops_sim.protocol.task_error_command import TaskErrorCommand
@@ -47,6 +49,7 @@ type _QueryCommand = (
     | QueryDockStatusCommand
     | GetFaultsCommand
     | MapObjectInfoCommand
+    | RangeDeviceCommand
 )
 
 # The line text does not carry the stamp, so a formatted failure needs none.
@@ -67,12 +70,14 @@ class ArclCommandExecutor:
         navigation: NavigationPort,
         telemetry: TelemetryPort,
         world: WorldModel,
+        range_devices: RangeDevicePort,
         server: ArclServer,
         formatter: ArclLineFormatter,
     ) -> None:
         self._navigation = navigation
         self._telemetry = telemetry
         self._world = world
+        self._range_devices = range_devices
         self._server = server
         self._formatter = formatter
 
@@ -97,6 +102,7 @@ class ArclCommandExecutor:
                 | QueryMotorsCommand()
                 | QueryDockStatusCommand()
                 | GetFaultsCommand()
+                | RangeDeviceCommand()
             ):
                 self._answer_query(session_id, command)
             case UnknownCommand():
@@ -172,6 +178,8 @@ class ArclCommandExecutor:
             case GetFaultsCommand():
                 fault_names = self._telemetry.snapshot().active_fault_names
                 lines = self._formatter.fault_list(fault_names)
+            case RangeDeviceCommand(device_name=device_name):
+                lines = [self._range_device_line(device_name)]
             case _:
                 assert_never(command)
         self._reply(session_id, lines)
@@ -184,6 +192,15 @@ class ArclCommandExecutor:
             # rejection NuuOps recognises as a failed command (ArclResponse.java:33).
             return [self._formatter.command_error(f"unknown map object {object_name}")]
         return self._formatter.goal_info(goal)
+
+    def _range_device_line(self, device_name: str) -> str:
+        try:
+            points = self._range_devices.current_points(device_name)
+        except KeyError:
+            # Assumed: no robot reply to an unknown device name is logged. CommandErrorDescription
+            # is the only rejection NuuOps recognises as a failed command (ArclResponse.java:33).
+            return self._formatter.command_error(f"unknown range device {device_name}")
+        return self._formatter.range_device_points(points)
 
     def _reply(self, session_id: str, lines: Iterable[str]) -> None:
         for line in lines:

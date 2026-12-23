@@ -4,6 +4,7 @@ from dataclasses import replace
 import pytest
 from arcl_rig import (
     FakeNavigationPort,
+    FakeRangeDevicePort,
     FakeTelemetryPort,
     make_telemetry,
     make_world,
@@ -72,6 +73,7 @@ async def reply_to(line: str, line_count: int) -> list[str]:
             FakeNavigationPort(set(), set()),
             FakeTelemetryPort(telemetry),
             make_world(),
+            FakeRangeDevicePort(),
             rig.server,
             ArclLineFormatter(),
         ).execute("arcl-1", ArclCommandParser().parse(line))

@@ -1,0 +1,38 @@
+[
+  {
+    "number": 433,
+    "name": "getLocState",
+    "description": "",
+    "arguments": "none",
+    "returns": "ubyte: 0 == initialized (good), 1 == idle (probably mapping), 2 == uninitialized (lost), 3 == initializing (someone tried to localize, can't move until its done); ubyte2: locScore * 1000 (0 == lost, 1000 = perfect match)",
+    "group": "NavigationInfo",
+    "flags": "RETURN_SINGLE"
+  },
+  {
+    "number": 457,
+    "name": "updateNumbers",
+    "description": "",
+    "arguments": "none",
+    "returns": "byte2: 10 * battery; byte4: x; byte4: y; byte2: th; byte2: transVel; byte2: rotVel, byte2: latVel, byte: temperature (deg c, -128 means unknown)",
+    "group": "RobotInfo",
+    "flags": "RETURN_SINGLE"
+  },
+  {
+    "number": 1253,
+    "name": "Laser_2Current",
+    "description": "",
+    "arguments": "none",
+    "returns": "See getDrawingList for the information on how this drawing should be drawn, and the documentation in ArDrawingData for that information means.",
+    "group": "SensorInfo",
+    "flags": "RETURN_SINGLE"
+  },
+  {
+    "number": 1255,
+    "name": "Laser_1Current",
+    "description": "",
+    "arguments": "none",
+    "returns": "See getDrawingList for the information on how this drawing should be drawn, and the documentation in ArDrawingData for that information means.",
+    "group": "SensorInfo",
+    "flags": "RETURN_SINGLE"
+  }
+]

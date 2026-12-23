@@ -158,7 +158,19 @@ def test_shipped_lasers_convert_to_laser_specs() -> None:
 
     beam_counts = [laser.beam_count for laser in profile.laser_specs()]
 
-    assert beam_counts == [541, 127]
+    assert beam_counts == [541, 47]
+
+
+def test_laser_2_beam_step_is_the_step_read_on_the_robot() -> None:
+    # A live read on the robot showed about 2.7 degrees between Laser_2 points. A finer step
+    # would give the floor laser more points per obstacle than the robot sends.
+    profile = RobotProfileLoader().load(PROFILE_PATH, MAP_CONFIG)
+
+    laser_2 = profile.laser_specs()[1]
+    step_deg = laser_2.fov_deg / (laser_2.beam_count - 1)
+
+    assert laser_2.name == "Laser_2"
+    assert 2.6 <= step_deg <= 2.8
 
 
 def test_lasers_cannot_become_specs_while_values_are_unknown(tmp_path: Path) -> None:
@@ -202,6 +214,8 @@ def test_map_entries_take_the_value_under_their_own_parent() -> None:
     assert profile.docking_linear_velocity_mm_s.value == 100
     assert profile.replan_attempt_limit.require("replan_attempt_limit") == 2
     assert profile.slow_down_localization_score_threshold.value == 0.6
+    assert profile.localization_pass_score.value == 0.1
+    assert profile.localization_pass_score.source == "map"
     assert profile.plan_free_space_mm.value == 1000
 
 

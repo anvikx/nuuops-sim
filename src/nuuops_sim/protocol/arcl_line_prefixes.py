@@ -77,6 +77,7 @@ MAP_OBJECT_INFO_ENTRY = "MapObjectInfo:"
 MAP_OBJECT_COORDINATES = "MapObjectInfoCoord:"
 MAP_OBJECT_TYPE_GOAL = "Goal"
 END_OF_MAP_OBJECT_INFO = "End of MapObjectInfo"
+RANGE_DEVICE_CURRENT = "RangeDeviceGetCurrent:"
 
 # NuuOps ArclResponseParser.java:86-110 and ArclCommand.java:55-56.
 GOAL_ENTRY = "Goal:"

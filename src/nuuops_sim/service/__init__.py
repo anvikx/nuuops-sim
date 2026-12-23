@@ -22,6 +22,7 @@ from nuuops_sim.service.path_cursor import PathCursor
 from nuuops_sim.service.path_follower import PathFollower
 from nuuops_sim.service.people_model import PeopleModel
 from nuuops_sim.service.planned_path import PlannedPath
+from nuuops_sim.service.range_device_reader import RangeDeviceReader
 from nuuops_sim.service.robot_body import RobotBody
 from nuuops_sim.service.robot_sensors import RobotSensors
 from nuuops_sim.service.robot_telemetry_source import RobotTelemetrySource
@@ -58,6 +59,7 @@ __all__ = [
     "PathFollower",
     "PeopleModel",
     "PlannedPath",
+    "RangeDeviceReader",
     "RobotBody",
     "RobotSensors",
     "RobotTelemetrySource",

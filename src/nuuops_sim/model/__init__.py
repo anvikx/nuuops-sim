@@ -32,6 +32,7 @@ from nuuops_sim.model.patrol_mode import PatrolMode
 from nuuops_sim.model.person import Person
 from nuuops_sim.model.person_plan import PersonPlan
 from nuuops_sim.model.pose import Pose
+from nuuops_sim.model.range_points import RangePoints
 from nuuops_sim.model.rectangle_shape import RectangleShape
 from nuuops_sim.model.robot_activity import RobotActivity
 from nuuops_sim.model.robot_body_spec import RobotBodySpec
@@ -77,6 +78,7 @@ __all__ = [
     "Person",
     "PersonPlan",
     "Pose",
+    "RangePoints",
     "RectangleShape",
     "RobotActivity",
     "RobotBodySpec",

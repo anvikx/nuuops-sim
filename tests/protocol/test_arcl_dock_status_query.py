@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from arcl_rig import (
     FakeNavigationPort,
+    FakeRangeDevicePort,
     FakeTelemetryPort,
     make_telemetry,
     make_world,
@@ -45,6 +46,7 @@ async def reply_to_query(docking_state: DockingState, charge_state: ChargeState)
             FakeNavigationPort(set(), set()),
             FakeTelemetryPort(telemetry),
             make_world(),
+            FakeRangeDevicePort(),
             rig.server,
             ArclLineFormatter(),
         ).execute("arcl-1", ArclCommandParser().parse("queryDockStatus"))

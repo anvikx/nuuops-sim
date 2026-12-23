@@ -39,6 +39,7 @@ Shipped scenarios:
 | `scenarios/obstacles-block-path.yaml`     | A box blocks the path until 8 s, then a cart crosses it.                                                                                    |
 | `scenarios/people-cross-path.yaml`        | Five people walk across the robot's path.                                                                                                   |
 | `scenarios/reroute-around-box.yaml`       | A box stands on the path to Stage. The robot plans around it and arrives.                                                                   |
+| `scenarios/scan-goal-occupied.yaml`       | A box stands on a `gotoPoint` target. The goto fails with `Error: Cannot find path`.                                                        |
 | `scenarios/stop-interrupts-goto.yaml`     | A stop cuts a goto while it drives.                                                                                                         |
 
 ## Obstacles

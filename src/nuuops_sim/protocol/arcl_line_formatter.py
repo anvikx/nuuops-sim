@@ -27,6 +27,7 @@ from nuuops_sim.model.forced_docking_state import ForcedDockingState
 from nuuops_sim.model.goal import Goal
 from nuuops_sim.model.patrol_mode import PatrolMode
 from nuuops_sim.model.pose import Pose
+from nuuops_sim.model.range_points import RangePoints
 from nuuops_sim.model.robot_activity import RobotActivity
 from nuuops_sim.model.robot_telemetry import RobotTelemetry
 from nuuops_sim.model.route import Route
@@ -158,6 +159,15 @@ class ArclLineFormatter:
             f"{round(pose.x_mm)} {round(pose.y_mm)} {pose.heading_deg:.3f}",
             prefixes.END_OF_MAP_OBJECT_INFO,
         ]
+
+    def range_device_points(self, points: RangePoints) -> str:
+        """Returns the one reply line: the prefix, the device name, then each point.
+
+        The robot puts two spaces before each `x y` pair and sends no end line. A scan with
+        no points gives the prefix and the name only (assumed, no such robot reply is logged).
+        """
+        pairs = "".join(f"  {x_mm} {y_mm}" for x_mm, y_mm in points.points_mm.tolist())
+        return f"{prefixes.RANGE_DEVICE_CURRENT} {points.device_name}{pairs}"
 
     def command_error(self, reason: str) -> str:
         return f"{prefixes.COMMAND_ERROR_DESCRIPTION} {reason}"

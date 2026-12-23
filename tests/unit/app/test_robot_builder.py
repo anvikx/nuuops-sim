@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import matplotlib
+import numpy as np
 import pytest
 from matplotlib import pyplot
 
@@ -23,6 +24,9 @@ START = Pose(10320.0, 4273.0, 0.0)
 # Idle drain is 0.0028 percent per second, so this takes the battery from 94.7 percent
 # below the 30 percent refill level of the shipped profile.
 LONG_IDLE_S = 30_000.0
+TICK_S = 0.1
+TICK_US = 100_000
+LASER_1_MAX_RANGE_MM = 30_000.0
 
 
 @pytest.fixture(autouse=True)
@@ -56,3 +60,26 @@ def test_window_draws_through_the_engine() -> None:
 
 def test_headless_has_no_frame_drawer() -> None:
     assert _build(RenderMode.HEADLESS).frame_drawer is None
+
+
+def test_built_robot_serves_both_lasers_as_range_devices() -> None:
+    parts = _build(RenderMode.HEADLESS)
+
+    assert parts.range_devices.device_names() == ("Laser_1", "Laser_2")
+
+
+def test_laser_1_has_map_points_after_one_tick() -> None:
+    # The reader must see the scan of the tick, in the map frame: the robot stands in a
+    # room, so each point is within the laser range of the robot.
+    parts = _build(RenderMode.HEADLESS)
+    parts.sensors.prime(0)
+    parts.engine.step(TICK_S)
+    parts.sensors.step(TICK_S, TICK_US)
+    parts.range_devices.step(TICK_S)
+
+    points = parts.range_devices.current_points("Laser_1")
+
+    assert points.stamp_us == TICK_US
+    assert len(points.points_mm) > 0
+    offsets_mm = points.points_mm - (START.x_mm, START.y_mm)
+    assert (np.hypot(offsets_mm[:, 0], offsets_mm[:, 1]) <= LASER_1_MAX_RANGE_MM).all()

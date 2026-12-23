@@ -22,6 +22,7 @@ from nuuops_sim.protocol.one_line_status_command import OneLineStatusCommand
 from nuuops_sim.protocol.patrol_command import PatrolCommand
 from nuuops_sim.protocol.query_dock_status_command import QueryDockStatusCommand
 from nuuops_sim.protocol.query_motors_command import QueryMotorsCommand
+from nuuops_sim.protocol.range_device_command import RangeDeviceCommand
 from nuuops_sim.protocol.status_command import StatusCommand
 from nuuops_sim.protocol.stop_command import StopCommand
 from nuuops_sim.protocol.task_error_command import TaskErrorCommand
@@ -58,6 +59,7 @@ class ArclCommandParser:
             command_words.ONE_LINE_STATUS: self._no_argument(OneLineStatusCommand),
             command_words.MAP_OBJECT_INFO: self._map_object_info,
             command_words.DO_TASK: self._do_task,
+            command_words.RANGE_DEVICE_GET_CURRENT: self._range_device,
         }
         self._task_builders: dict[str, _TaskBuilder] = {
             command_words.TASK_MOVE: self._move_task,
@@ -110,6 +112,11 @@ class ArclCommandParser:
         if not object_name:
             return MalformedCommand(command_text, "object name missing")
         return MapObjectInfoCommand(command_text, object_name)
+
+    def _range_device(self, command_text: str, argument_text: str) -> ArclCommand:
+        if not argument_text:
+            return MalformedCommand(command_text, "range device name missing")
+        return RangeDeviceCommand(command_text, argument_text)
 
     def _patrol_once(self, command_text: str, argument_text: str) -> ArclCommand:
         return self._patrol(command_text, argument_text, PatrolMode.ONCE)

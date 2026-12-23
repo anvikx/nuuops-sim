@@ -20,6 +20,7 @@ Each client must send the password first. Command words are case insensitive.
 | `queryMotors`                           | Motor state.                                                                                     |
 | `faultsGet`                             | Active faults.                                                                                   |
 | `mapObjectInfo <name>`                  | Details of one map object. A name with spaces may be in double quotes.                           |
+| `rangeDeviceGetCurrent <device>`        | The current scan of `Laser_1` or `Laser_2` on one line, as `x y` pairs in map mm.                |
 
 Navigation events (for example "Going to Stage", "Arrived at Stage", "Interrupted: Going to Stage") go to the connected clients.
 
