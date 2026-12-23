@@ -1,5 +1,10 @@
 """Periodic requests in virtual time: the scan client asks for one scan each 100 ms."""
 
+import itertools
+from collections.abc import Callable
+
+import pytest
+
 from nuuops_sim.protocol import ArnetSubscriptions
 
 TICK_S = 0.1
@@ -102,3 +107,87 @@ def test_two_commands_keep_their_own_intervals() -> None:
     subscriptions.request(NUMBERS, 200)
 
     assert _reply_counts(subscriptions, 4) == [2, 1, 2, 1]
+
+
+def _counting_payload_of() -> Callable[[int], bytes]:
+    """A new payload for each call, as a laser with noise gives."""
+    counter = itertools.count()
+    return lambda command: bytes([command % 256, next(counter)])
+
+
+def test_repeat_sends_the_last_timed_payload_again_then_a_new_one() -> None:
+    # The LD-90 capture has 805 such pairs in 8707, and never three equal packets in a row.
+    payload_of = _counting_payload_of()
+    subscriptions = ArnetSubscriptions()
+    subscriptions.request(SCAN, 100)
+    first = subscriptions.advance(TICK_S, payload_of)
+
+    subscriptions.repeat_next(SCAN, 1)
+
+    assert subscriptions.advance(TICK_S, payload_of) == first
+    assert subscriptions.advance(TICK_S, payload_of) != first
+
+
+def test_repeat_still_sends_a_reply_on_each_due_step() -> None:
+    subscriptions = ArnetSubscriptions()
+    subscriptions.request(SCAN, 100)
+    subscriptions.advance(TICK_S, _payload_of)
+
+    subscriptions.repeat_next(SCAN, 2)
+
+    assert _reply_counts(subscriptions, 4) == [1, 1, 1, 1]
+
+
+def test_repeat_with_no_earlier_reply_keeps_its_count_for_the_next_reply() -> None:
+    payload_of = _counting_payload_of()
+    subscriptions = ArnetSubscriptions()
+    subscriptions.request(SCAN, 100)
+    subscriptions.repeat_next(SCAN, 1)
+
+    first = subscriptions.advance(TICK_S, payload_of)
+
+    assert subscriptions.advance(TICK_S, payload_of) == first
+    assert subscriptions.advance(TICK_S, payload_of) != first
+
+
+def test_repeat_of_one_command_leaves_the_other_command_new() -> None:
+    payload_of = _counting_payload_of()
+    subscriptions = ArnetSubscriptions()
+    subscriptions.request(SCAN, 100)
+    subscriptions.request(NUMBERS, 100)
+    scan_before, numbers_before = subscriptions.advance(TICK_S, payload_of)
+
+    subscriptions.repeat_next(SCAN, 1)
+
+    assert subscriptions.advance(TICK_S, payload_of)[0] == scan_before
+    assert subscriptions.advance(TICK_S, payload_of)[1] != numbers_before
+
+
+def test_repeat_does_not_change_an_on_change_request() -> None:
+    payloads = iter([b"a", b"b", b"c"])
+    subscriptions = ArnetSubscriptions()
+    subscriptions.request(SCAN, -1)
+    subscriptions.advance(TICK_S, lambda _: next(payloads))
+
+    subscriptions.repeat_next(SCAN, 1)
+
+    assert subscriptions.advance(TICK_S, lambda _: next(payloads)) == [(SCAN, b"b")]
+
+
+def test_repeat_count_must_be_positive() -> None:
+    with pytest.raises(ValueError, match="count"):
+        ArnetSubscriptions().repeat_next(SCAN, 0)
+
+
+def test_stop_drops_a_repeat_that_was_not_used() -> None:
+    # A fault given to one request must not make a duplicate in a later request.
+    payload_of = _counting_payload_of()
+    subscriptions = ArnetSubscriptions()
+    subscriptions.request(SCAN, 100)
+    subscriptions.repeat_next(SCAN, 1)
+
+    subscriptions.stop(SCAN)
+    subscriptions.request(SCAN, 100)
+
+    first = subscriptions.advance(TICK_S, payload_of)
+    assert subscriptions.advance(TICK_S, payload_of) != first

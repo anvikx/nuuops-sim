@@ -2,9 +2,12 @@ import asyncio
 import logging
 from collections.abc import Sequence
 
-from nuuops_sim.protocol.arnet_catalog import ArnetCatalog
+from nuuops_sim.port.arnet_fault_target import ArnetFaultTarget
+from nuuops_sim.protocol.arnet_catalog import LASER_CURRENT_SUFFIX, ArnetCatalog
 from nuuops_sim.protocol.arnet_credentials import ArnetCredentials
 from nuuops_sim.protocol.arnet_login import ArnetLogin
+from nuuops_sim.protocol.arnet_outbox import ArnetOutbox
+from nuuops_sim.protocol.arnet_output_delay import ArnetOutputDelay
 from nuuops_sim.protocol.arnet_packet_stream import ArnetPacketStream
 from nuuops_sim.protocol.arnet_request_handler import ArnetRequestHandler
 from nuuops_sim.protocol.arnet_session import ArnetSession
@@ -15,7 +18,7 @@ _SESSION_ID_PREFIX = "arnet-"
 _LOG = logging.getLogger(__name__)
 
 
-class ArnetServer:
+class ArnetServer(ArnetFaultTarget):
     """ArNetworking TCP listener. One ArnetSession task per client, on the caller's event loop.
 
     step sends the periodic replies after the sensors of a tick. It only writes to socket
@@ -40,6 +43,7 @@ class ArnetServer:
         # asyncio keeps only weak references to tasks, so a dropped task could be collected.
         self._tasks_by_session_id: dict[str, asyncio.Task[None]] = {}
         self._accepted_session_count = 0
+        self._output_delay = ArnetOutputDelay()
 
     @property
     def bound_port(self) -> int:
@@ -69,8 +73,22 @@ class ArnetServer:
 
     def step(self, dt_s: float) -> None:
         """Send the periodic replies that are due. Runs after the sensors of the tick."""
+        self._output_delay.advance(dt_s)
         for session in list(self._sessions_by_id.values()):
             session.send_due(dt_s)
+
+    def repeat_scan_reply(self, laser_name: str, count: int) -> None:
+        request_name = f"{laser_name}{LASER_CURRENT_SUFFIX}"
+        commands = [entry.number for entry in self._catalog.entries if entry.name == request_name]
+        if not commands:
+            msg = f"no scan request {request_name!r} is served"
+            raise KeyError(msg)
+
+        for session in self._sessions_by_id.values():
+            session.repeat_replies(commands[0], count)
+
+    def delay_output(self, delay_ms: int, duration_s: float) -> None:
+        self._output_delay.start(delay_ms, duration_s)
 
     def _accept(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         if len(self._sessions_by_id) >= MAX_SESSION_COUNT:
@@ -81,9 +99,11 @@ class ArnetServer:
 
         self._accepted_session_count += 1
         session_id = f"{_SESSION_ID_PREFIX}{self._accepted_session_count}"
+        stream = ArnetPacketStream(reader, writer)
         session = ArnetSession(
             session_id,
-            ArnetPacketStream(reader, writer),
+            stream,
+            ArnetOutbox(stream, self._output_delay),
             ArnetLogin(self._credentials, self.bound_port),
             self._catalog,
             self._handlers_by_command,

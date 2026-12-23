@@ -73,6 +73,10 @@ class ArnetPacketStream:
             self._stream_writer.transport.abort()
         return True
 
+    def abort(self) -> None:
+        """Drop the connection at once, with no flush. The client sees a reset."""
+        self._stream_writer.transport.abort()
+
     async def close(self) -> None:
         self._stream_writer.close()
         # The peer may already be gone; closing must not raise into the server.

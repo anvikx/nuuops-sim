@@ -5,6 +5,7 @@ from nuuops_sim.protocol import arnet_commands
 from nuuops_sim.protocol.arnet_catalog import ArnetCatalog
 from nuuops_sim.protocol.arnet_login import ArnetLogin
 from nuuops_sim.protocol.arnet_login_result import ArnetLoginResult
+from nuuops_sim.protocol.arnet_outbox import ArnetOutbox
 from nuuops_sim.protocol.arnet_packet import ArnetPacket
 from nuuops_sim.protocol.arnet_packet_error import ArnetPacketError
 from nuuops_sim.protocol.arnet_packet_stream import ArnetPacketStream
@@ -20,18 +21,22 @@ class ArnetSession:
 
     A one-shot request is answered at once. The tick loop does not yield inside a tick, so
     the reply reads the state of one whole tick. Periodic replies go out in send_due.
+    Each packet after the login goes through the outbox, so the output delay fault holds
+    the catalog and the replies. The login packets are never held.
     """
 
     def __init__(
         self,
         session_id: str,
         stream: ArnetPacketStream,
+        outbox: ArnetOutbox,
         login: ArnetLogin,
         catalog: ArnetCatalog,
         handlers_by_command: Mapping[int, ArnetRequestHandler],
     ) -> None:
         self.session_id = session_id
         self._stream = stream
+        self._outbox = outbox
         self._login = login
         self._catalog = catalog
         self._handlers_by_command = handlers_by_command
@@ -61,7 +66,12 @@ class ArnetSession:
             return
 
         for command, payload in self._subscriptions.advance(dt_s, self._reply_payload):
-            self._stream.send(ArnetPacket(command, payload))
+            self._outbox.send(ArnetPacket(command, payload))
+        self._outbox.release_due()
+
+    def repeat_replies(self, command: int, count: int) -> None:
+        """Fault: the next count timed replies of command repeat the last one sent."""
+        self._subscriptions.repeat_next(command, count)
 
     async def _serve(self) -> None:
         login_result = await self._login.run(self._stream)
@@ -70,7 +80,7 @@ class ArnetSession:
             return
 
         for packet in self._catalog.packets():
-            self._stream.send(packet)
+            self._outbox.send(packet)
         self._is_logged_in = True
         _LOG.info("ArNetworking %s logged in", self.session_id)
 
@@ -90,7 +100,7 @@ class ArnetSession:
             self._subscriptions.stop(ArnetPayloadReader(packet.payload).u16())
             return
         if self._is_served(packet.command) and not packet.payload:
-            self._stream.send(ArnetPacket(packet.command, self._reply_payload(packet.command)))
+            self._outbox.send(ArnetPacket(packet.command, self._reply_payload(packet.command)))
             return
 
         # Assumed: no robot reply to an unknown request or to a request with arguments is on

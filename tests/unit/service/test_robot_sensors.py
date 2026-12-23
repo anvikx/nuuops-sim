@@ -80,6 +80,8 @@ def test_an_unknown_laser_raises_key_error():
         sensors.latest_scan("Laser_9")
     with pytest.raises(KeyError, match="Laser_9"):
         sensors.blind_laser("Laser_9", 1.0)
+    with pytest.raises(KeyError, match="Laser_9"):
+        sensors.freeze_laser("Laser_9", 1.0)
 
 
 def test_detections_are_empty_until_a_camera_exists():

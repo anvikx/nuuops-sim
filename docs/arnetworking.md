@@ -38,14 +38,17 @@ The sim sends periodic replies at the end of a tick, after the sensors read the 
 
 Laser noise is always on, so each scan is different from the one before. A client that passes a scan on only when it changed gets one scan for each tick.
 
+Three [scan faults](faults.md#scan-faults) change this: a frozen laser, a repeated scan reply and late packets.
+
 ## Limits
 
-| Limit                               | Value                             |
-| ----------------------------------- | --------------------------------- |
-| Sessions at the same time           | 8. The sim closes the 9th.        |
-| Time to complete the login          | 5 s of wall time                  |
-| Packet length                       | 8 to 65535 bytes                  |
-| Unsent data for one session         | 1 MiB. Above it, the sim closes that session. |
+| Limit                                | Value                                                        |
+| ------------------------------------ | ------------------------------------------------------------ |
+| Sessions at the same time            | 8. The sim closes the 9th.                                   |
+| Time to complete the login           | 5 s of wall time                                             |
+| Packet length                        | 8 to 65535 bytes                                             |
+| Unsent data for one session          | 1 MiB. Above it, the sim closes that session.                |
+| Packets held by `delay_arnet_output` | 1024 for one session. Above it, the sim closes that session. |
 
 A packet with a bad sync, length or checksum ends the session. The other sessions continue.
 

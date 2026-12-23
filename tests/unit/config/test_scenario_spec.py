@@ -85,6 +85,9 @@ def test_every_fault_type_parses(tmp_path: Path) -> None:
         {"type": "raise_estop", "hold_s": 1},
         {"type": "stall_telemetry", "hold_s": 12},
         {"type": "step_back_clock", "step_ms": 500},
+        {"type": "freeze_laser", "laser_name": "Laser_1", "hold_s": 1},
+        {"type": "repeat_scan_reply", "laser_name": "Laser_1", "count": 1},
+        {"type": "delay_arnet_output", "delay_ms": 900, "duration_s": 1},
     ]
     path = _mutated(
         tmp_path,

@@ -14,7 +14,7 @@ The simulator loads a real MobilePlanner map and plans and follows paths. It sim
 * Boxes and carts that a scenario or the control API adds and removes during a run.
 * Docking, battery, robot temperature and environment sensor models. The robot temperature warms with speed and cools back to idle when parked.
 * Scripted scenarios with commands, scheduled faults and checks on the ARCL output, for self tests without NuuOps.
-* Fault injection: E-stop, blocked goal, failed drive, blind laser, forced localization score, and ARCL connection faults (delay, drop, reorder, disconnect).
+* Fault injection: E-stop, blocked goal, failed drive, blind laser, frozen laser, forced localization score, ARCL connection faults (delay, drop, reorder, disconnect), and ArNetworking scan faults (repeated reply, late packets).
 * An optional HTTP control API to pause, step, stop, inject faults, add or remove obstacles and read the run log.
 * An optional writer for NGSI-LD sensor entities in Orion-LD.
 * Optional MQTT telemetry over TLS: pose, status and localization score, on the topics NuuOps reads.

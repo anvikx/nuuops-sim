@@ -27,6 +27,8 @@ class ArnetSubscriptions:
         self._timers_by_command: dict[int, PeriodTimer | None] = {}
         self._is_first_reply_pending: set[int] = set()
         self._last_payload_by_command: dict[int, bytes | None] = {}
+        self._last_timed_payload_by_command: dict[int, bytes] = {}
+        self._repeat_remaining_by_command: dict[int, int] = {}
 
     def request(self, command: int, interval_ms: int) -> None:
         if interval_ms < INTERVAL_ON_CHANGE_MS:
@@ -45,6 +47,19 @@ class ArnetSubscriptions:
         self._timers_by_command.pop(command, None)
         self._is_first_reply_pending.discard(command)
         self._last_payload_by_command.pop(command, None)
+        self._last_timed_payload_by_command.pop(command, None)
+        self._repeat_remaining_by_command.pop(command, None)
+
+    def repeat_next(self, command: int, count: int) -> None:
+        """Send the last timed payload of command again in place of its next count replies.
+
+        A reply with no earlier timed reply to repeat is new and does not use the count.
+        On-change replies are not changed: a repeat is never a change.
+        """
+        if count <= 0:
+            msg = f"count must be positive, got {count}"
+            raise ValueError(msg)
+        self._repeat_remaining_by_command[command] = count
 
     def advance(self, dt_s: float, payload_of: Callable[[int], bytes]) -> list[tuple[int, bytes]]:
         """Returns (command, payload) for each reply due after dt_s more of virtual time."""
@@ -53,7 +68,7 @@ class ArnetSubscriptions:
             is_first = command in self._is_first_reply_pending
             self._is_first_reply_pending.discard(command)
             if is_first or timer is None or timer.advance(dt_s):
-                replies.append((command, payload_of(command)))
+                replies.append((command, self._timed_payload(command, payload_of)))
 
         for command, last_payload in self._last_payload_by_command.items():
             payload = payload_of(command)
@@ -61,3 +76,13 @@ class ArnetSubscriptions:
                 self._last_payload_by_command[command] = payload
                 replies.append((command, payload))
         return replies
+
+    def _timed_payload(self, command: int, payload_of: Callable[[int], bytes]) -> bytes:
+        last_payload = self._last_timed_payload_by_command.get(command)
+        if self._repeat_remaining_by_command.get(command, 0) > 0 and last_payload is not None:
+            self._repeat_remaining_by_command[command] -= 1
+            return last_payload
+
+        payload = payload_of(command)
+        self._last_timed_payload_by_command[command] = payload
+        return payload

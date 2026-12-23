@@ -32,5 +32,7 @@ The [ArNetworking scan server](arnetworking.md) follows one traffic capture from
 * The sim checks the checksum of each client packet. It is not known if the robot does.
 * There is no UDP. A client must send `TCP_ONLY`.
 * The scan and the pose in `updateNumbers` are from the same tick. On the robot they can be from different times.
-* Replies come at the end of a tick, so the timing has a grain of 100 ms. The robot sent late bursts and duplicate scans. The sim sends neither.
+* Replies come at the end of a tick, so the timing has a grain of 100 ms. The robot sent late bursts and duplicate scans. The sim sends them only when a [scan fault](faults.md#scan-faults) asks for them, at the time the fault gives, not at random.
+* The cause of the duplicate scans and the late bursts on the robot is not known. The faults copy what the capture shows on the wire. It is assumed that a late burst keeps the packet order, and that a frozen laser keeps its points at the same map coordinates.
+* `delay_arnet_output` holds packets for whole ticks. A delay of 967 ms becomes 1000 ms.
 * The 10 mm laser range noise is an assumed profile value. It is not compared with a robot capture.

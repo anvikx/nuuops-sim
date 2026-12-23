@@ -57,23 +57,23 @@ flowchart TD
 4. `NavigationController` sends navigation events ("Going to", "Arrived at"). `ArclEventRelay` formats them and broadcasts them to all logged in clients.
 5. Output lines wait in `protocol/ArclOutbox` until tick step 9. ARCL link faults (delay, drop, reorder) act there.
 
-Faults go a similar path. `scenario/ScenarioRunner` applies due faults in tick step 1. It calls a fault target port (`ArclFaultTarget`, `SensorFaultTarget`, `NavigationFaultTarget`, `MqttFaultTarget`).
+Faults go a similar path. `scenario/ScenarioRunner` applies due faults in tick step 1. It calls a fault target port (`ArclFaultTarget`, `SensorFaultTarget`, `NavigationFaultTarget`, `MqttFaultTarget`, `ArnetFaultTarget`).
 
 ## Layers
 
 From top to bottom. A layer imports only the layers below it. import-linter enforces this.
 
-| Layer                       | Role                                                                                  |
-| --------------------------- | ------------------------------------------------------------------------------------- |
-| `app`                       | Composition root and CLI. The only place that builds objects.                         |
-| `api`                       | HTTP control API.                                                                     |
-| `scenario`, `runtime`       | Scenario runner and checks. Tick loop, clock, pacer, seeds.                           |
+| Layer                       | Role                                                                                                                   |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `app`                       | Composition root and CLI. The only place that builds objects.                                                          |
+| `api`                       | HTTP control API.                                                                                                      |
+| `scenario`, `runtime`       | Scenario runner and checks. Tick loop, clock, pacer, seeds.                                                            |
 | `protocol`                  | ARCL server, parser, formatter. NGSI-LD writer. ArNetworking server (`arnet_*`). Reaches the robot only through ports. |
-| `service`, `engine`         | Robot models. The IR-SIM adapter, the only code that imports IR-SIM.                  |
-| `importer`, `config`, `log` | Map importer, YAML config, run log.                                                   |
-| `port`                      | Abstract interfaces between layers.                                                   |
-| `event`                     | Navigation events.                                                                    |
-| `model`                     | Immutable value objects.                                                              |
+| `service`, `engine`         | Robot models. The IR-SIM adapter, the only code that imports IR-SIM.                                                   |
+| `importer`, `config`, `log` | Map importer, YAML config, run log.                                                                                    |
+| `port`                      | Abstract interfaces between layers.                                                                                    |
+| `event`                     | Navigation events.                                                                                                     |
+| `model`                     | Immutable value objects.                                                                                               |
 
 Repeatable runs: sim code does not use wall time, `time.sleep` or global random. Ruff bans these APIs. Every random source comes from the scenario seed, and the clock is virtual. See [Development](development.md#rules-that-the-check-enforces).
 

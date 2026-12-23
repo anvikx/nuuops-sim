@@ -11,3 +11,7 @@ class SensorFaultTarget(ABC):
     @abstractmethod
     def blind_laser(self, laser_name: str, hold_s: float) -> None:
         """Make every beam of the named laser read max range for hold_s; KeyError if unknown."""
+
+    @abstractmethod
+    def freeze_laser(self, laser_name: str, hold_s: float) -> None:
+        """Make the named laser keep its last scan for hold_s; KeyError if unknown."""

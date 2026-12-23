@@ -16,6 +16,8 @@ from nuuops_sim.protocol.arnet_catalog_entry import ArnetCatalogEntry
 from nuuops_sim.protocol.arnet_credentials import ArnetCredentials
 from nuuops_sim.protocol.arnet_login import ArnetLogin
 from nuuops_sim.protocol.arnet_login_result import ArnetLoginResult
+from nuuops_sim.protocol.arnet_outbox import ArnetOutbox
+from nuuops_sim.protocol.arnet_output_delay import ArnetOutputDelay
 from nuuops_sim.protocol.arnet_packet import ArnetPacket
 from nuuops_sim.protocol.arnet_packet_error import ArnetPacketError
 from nuuops_sim.protocol.arnet_packet_stream import ArnetPacketStream
@@ -88,6 +90,8 @@ __all__ = [
     "ArnetCredentials",
     "ArnetLogin",
     "ArnetLoginResult",
+    "ArnetOutbox",
+    "ArnetOutputDelay",
     "ArnetPacket",
     "ArnetPacketError",
     "ArnetPacketStream",

@@ -1,4 +1,5 @@
 from nuuops_sim.port.arcl_fault_target import ArclFaultTarget
+from nuuops_sim.port.arnet_fault_target import ArnetFaultTarget
 from nuuops_sim.port.body_port import BodyPort
 from nuuops_sim.port.manual_drive_input import ManualDriveInput
 from nuuops_sim.port.mqtt_fault_target import MqttFaultTarget
@@ -13,6 +14,7 @@ from nuuops_sim.port.telemetry_port import TelemetryPort
 
 __all__ = [
     "ArclFaultTarget",
+    "ArnetFaultTarget",
     "BodyPort",
     "ManualDriveInput",
     "MqttFaultTarget",

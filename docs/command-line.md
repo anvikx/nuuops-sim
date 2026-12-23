@@ -30,13 +30,13 @@ uv run nuuops-sim [options]
 
 ## Environment variables
 
-| Environment variable       | Default  | Description                                                                                  |
-| -------------------------- | -------- | -------------------------------------------------------------------------------------------- |
-| `NUUOPS_SIM_ARCL_PASSWORD` | `nuuops` | ARCL login password. Set it whenever the port is reachable from other machines.              |
-| `NUUOPS_SIM_MQTT_USERNAME` | none     | MQTT login. Needed with `--mqtt-url`.                                                        |
-| `NUUOPS_SIM_MQTT_PASSWORD` | none     | MQTT password. Needed with `--mqtt-url`. Never a CLI argument, because `ps` shows arguments. |
-| `NUUOPS_SIM_ARNET_USERNAME` | none    | ArNetworking login. Needed with `--arnet-port`.                                              |
-| `NUUOPS_SIM_ARNET_PASSWORD` | none    | ArNetworking password. Needed with `--arnet-port`. Never a CLI argument.                     |
+| Environment variable        | Default  | Description                                                                                  |
+| --------------------------- | -------- | -------------------------------------------------------------------------------------------- |
+| `NUUOPS_SIM_ARCL_PASSWORD`  | `nuuops` | ARCL login password. Set it whenever the port is reachable from other machines.              |
+| `NUUOPS_SIM_MQTT_USERNAME`  | none     | MQTT login. Needed with `--mqtt-url`.                                                        |
+| `NUUOPS_SIM_MQTT_PASSWORD`  | none     | MQTT password. Needed with `--mqtt-url`. Never a CLI argument, because `ps` shows arguments. |
+| `NUUOPS_SIM_ARNET_USERNAME` | none     | ArNetworking login. Needed with `--arnet-port`.                                              |
+| `NUUOPS_SIM_ARNET_PASSWORD` | none     | ArNetworking password. Needed with `--arnet-port`. Never a CLI argument.                     |
 
 To keep the passwords in a file, copy `.env.example` to `.env`, set the values and run `chmod 600 .env`. git and Docker ignore `.env`. uv loads it, and a variable set in the shell takes precedence:
 

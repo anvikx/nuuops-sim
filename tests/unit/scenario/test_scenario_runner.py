@@ -4,19 +4,23 @@ from nuuops_sim.config import (
     ArclLinesInOrderCheck,
     BlindLaserFault,
     BlockGoalFault,
+    DelayArnetOutputFault,
     DelayOutputFault,
     DropConnectionFault,
     DropNextLinesFault,
     FailNextDriveFault,
     FaultBody,
     ForceLocalizationScoreFault,
+    FreezeLaserFault,
     RaiseEstopFault,
     ReorderNextLinesFault,
+    RepeatScanReplyFault,
     ScheduledFault,
     StallTelemetryFault,
     StepBackClockFault,
 )
 from nuuops_sim.port.arcl_fault_target import ArclFaultTarget
+from nuuops_sim.port.arnet_fault_target import ArnetFaultTarget
 from nuuops_sim.port.mqtt_fault_target import MqttFaultTarget
 from nuuops_sim.port.navigation_fault_target import NavigationFaultTarget
 from nuuops_sim.port.sensor_fault_target import SensorFaultTarget
@@ -50,6 +54,9 @@ class RecordingPorts(ArclFaultTarget, SensorFaultTarget, NavigationFaultTarget, 
     def blind_laser(self, laser_name: str, hold_s: float) -> None:
         self.calls.append(("blind_laser", laser_name, hold_s))
 
+    def freeze_laser(self, laser_name: str, hold_s: float) -> None:
+        self.calls.append(("freeze_laser", laser_name, hold_s))
+
     def block_goal(self, goal_name: str) -> None:
         self.calls.append(("block_goal", goal_name))
 
@@ -66,8 +73,21 @@ class RecordingPorts(ArclFaultTarget, SensorFaultTarget, NavigationFaultTarget, 
         self.calls.append(("step_back_clock", step_ms))
 
 
+class RecordingArnet(ArnetFaultTarget):
+    """Its own class: delay_output is also a method of the ARCL target."""
+
+    def __init__(self, calls: list[tuple[object, ...]]) -> None:
+        self._calls = calls
+
+    def repeat_scan_reply(self, laser_name: str, count: int) -> None:
+        self._calls.append(("repeat_scan_reply", laser_name, count))
+
+    def delay_output(self, delay_ms: int, duration_s: float) -> None:
+        self._calls.append(("delay_arnet_output", delay_ms, duration_s))
+
+
 def _targets(ports: RecordingPorts) -> FaultTargets:
-    return FaultTargets(ports, ports, ports, ports)
+    return FaultTargets(ports, ports, ports, ports, RecordingArnet(ports.calls))
 
 
 def _runner(
@@ -109,6 +129,18 @@ def _fault(at_s: float, body: FaultBody) -> ScheduledFault:
         (RaiseEstopFault(type="raise_estop", hold_s=5), ("raise_estop", 5)),
         (StallTelemetryFault(type="stall_telemetry", hold_s=12), ("stall_telemetry", 12)),
         (StepBackClockFault(type="step_back_clock", step_ms=500), ("step_back_clock", 500)),
+        (
+            FreezeLaserFault(type="freeze_laser", laser_name="front", hold_s=2),
+            ("freeze_laser", "front", 2),
+        ),
+        (
+            RepeatScanReplyFault(type="repeat_scan_reply", laser_name="front", count=1),
+            ("repeat_scan_reply", "front", 1),
+        ),
+        (
+            DelayArnetOutputFault(type="delay_arnet_output", delay_ms=900, duration_s=1),
+            ("delay_arnet_output", 900, 1),
+        ),
     ],
 )
 def test_fault_routes_to_port_method(body: FaultBody, expected_call: tuple[object, ...]) -> None:
@@ -133,6 +165,30 @@ def test_mqtt_fault_without_mqtt_is_skipped_and_logged(caplog: pytest.LogCapture
 
     assert ports.calls == []
     assert "needs --mqtt-url" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        RepeatScanReplyFault(type="repeat_scan_reply", laser_name="front", count=1),
+        DelayArnetOutputFault(type="delay_arnet_output", delay_ms=900, duration_s=1),
+    ],
+)
+def test_arnet_fault_without_arnet_is_skipped_and_logged(
+    body: FaultBody, caplog: pytest.LogCaptureFixture
+) -> None:
+    # A scenario with scan transport faults must still run without --arnet-port.
+    ports = RecordingPorts()
+    evaluator = ArclLinesInOrderEvaluator(
+        "check-0", ArclLinesInOrderCheck(type="arcl_lines_in_order", lines=("A",), within_s=10)
+    )
+    targets = FaultTargets(ports, ports, ports)
+    runner = ScenarioRunner("demo", [_fault(1, body)], targets, [evaluator])
+
+    runner.apply_due_faults(1 * US)
+
+    assert ports.calls == []
+    assert "needs --arnet-port" in caplog.text
 
 
 def test_faults_apply_once_in_time_order_and_only_when_due() -> None:

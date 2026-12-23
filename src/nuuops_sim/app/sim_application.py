@@ -215,11 +215,13 @@ class SimApplication:
         self._relay_events(robot, server, formatter)
 
         mqtt_publisher = self._build_mqtt_publisher(robot.telemetry_source, formatter)
-        targets = FaultTargets(server, robot.sensors, robot.navigation, mqtt_publisher)
+        arnet_server = self._build_arnet_server(robot, profile)
+        targets = FaultTargets(
+            server, robot.sensors, robot.navigation, mqtt_publisher, arnet_server
+        )
         runner = self._build_scenario(spec, robot, server, targets, formatter)
         hooks = self._build_hooks(spec, runner, inbox, obstacles)
         entity_writer = self._build_entity_writer(robot.telemetry_source)
-        arnet_server = self._build_arnet_server(robot, profile)
         participants = TickParticipants(
             inbox,
             executor,

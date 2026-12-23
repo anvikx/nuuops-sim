@@ -24,6 +24,7 @@ class LaserSensor:
         self._seconds_since_scan_s = 0.0
         self._latest_scan: LaserScan | None = None
         self._blind_remaining_s = 0.0
+        self._frozen_remaining_s = 0.0
         half_fov_deg = spec.fov_deg / 2.0
         # Same layout as the IR-SIM lidar: first to last beam inclusive, around the mount.
         self._beam_angles_deg = (
@@ -48,12 +49,24 @@ class LaserSensor:
             raise ValueError(msg)
         self._blind_remaining_s = hold_s
 
+    @property
+    def is_frozen(self) -> bool:
+        return self._frozen_remaining_s > PERIOD_TOLERANCE_S
+
+    def freeze(self, hold_s: float) -> None:
+        """Keep the last scan, with its stamp, for hold_s. The sensor still answers."""
+        if hold_s <= 0:
+            msg = f"hold_s must be positive, got {hold_s}"
+            raise ValueError(msg)
+        self._frozen_remaining_s = hold_s
+
     def step(self, dt_s: float, stamp_us: int) -> None:
         self._seconds_since_scan_s += dt_s
         if self._seconds_since_scan_s + PERIOD_TOLERANCE_S >= self._scan_period_s:
             self._scan_on_period(stamp_us)
-        # Counted after the scan so a hold of N ticks blinds exactly N scans.
+        # Counted after the scan so a hold of N ticks blinds or freezes exactly N scans.
         self._blind_remaining_s = max(0.0, self._blind_remaining_s - dt_s)
+        self._frozen_remaining_s = max(0.0, self._frozen_remaining_s - dt_s)
 
     def scan_now(self, stamp_us: int) -> None:
         """Scans outside the period, so navigation has data before the first step."""
@@ -65,6 +78,10 @@ class LaserSensor:
         # at 100 ms ticks). A faster laser is under-sampled. Add a scan-per-sub-step loop
         # if a 25 Hz laser must be modelled. The carry-over keeps slower rates exact.
         self._seconds_since_scan_s = max(0.0, self._seconds_since_scan_s - self._scan_period_s)
+        # A frozen laser keeps the scan object, so its readers see no new measurement.
+        if self.is_frozen and self._latest_scan is not None:
+            return
+
         self._scan(stamp_us)
 
     def _scan(self, stamp_us: int) -> None:

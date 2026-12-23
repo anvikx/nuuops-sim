@@ -55,6 +55,9 @@ class RobotSensors(SensorPort, SensorFaultTarget):
     def blind_laser(self, laser_name: str, hold_s: float) -> None:
         self._laser(laser_name).blind(hold_s)
 
+    def freeze_laser(self, laser_name: str, hold_s: float) -> None:
+        self._laser(laser_name).freeze(hold_s)
+
     def active_fault_names(self) -> tuple[str, ...]:
         names = [fault_names.LOCALIZATION_FORCED] if self._score_model.is_forced else []
         blind_names = [

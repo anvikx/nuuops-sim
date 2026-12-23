@@ -22,11 +22,11 @@ A `doTask` task is a smaller change. Add the task word to `command_words.py` (`T
 
 ## Fault
 
-Example: a fault `freeze_lasers` with `hold_s`.
+Example: a fault `dim_lasers` with `hold_s`.
 
-1. `config/freeze_lasers_fault.py`: a pydantic model with `model_config = STRICT_MODEL_CONFIG`, `type: Literal["freeze_lasers"]` and the fields. Copy `config/blind_laser_fault.py`.
+1. `config/dim_lasers_fault.py`: a pydantic model with `model_config = STRICT_MODEL_CONFIG`, `type: Literal["dim_lasers"]` and the fields. Copy `config/blind_laser_fault.py`.
 2. `config/fault_body.py`: add the class to the `FaultBody` union. Scenarios and `POST /faults` then accept it.
-3. `scenario/scenario_runner.py`: add the class to the case in `_apply`, and to the union type of the helper for the fault target (`_apply_sensor`, `_apply_navigation`, `_apply_arcl` or `_apply_mqtt`). Add a case in that helper.
+3. `scenario/scenario_runner.py`: add the class to the case in `_apply`, and to the union type of the helper for the fault target (`_apply_sensor`, `_apply_navigation`, `_apply_arcl`, `_apply_mqtt` or `_apply_arnet`). Add a case in that helper.
 4. The fault target port in `port/` (`SensorFaultTarget` in this example): add the abstract method. Implement it in the class that owns the state (`service/RobotSensors` in this example). Also implement it in the test fakes of that port, for example in `tests/unit/scenario/test_scenario_runner.py`.
 5. If `faultsGet` must list the fault, add a name to `model/fault_names.py`. A name has no spaces and no double quotes, because NuuOps reads it as one token.
 6. Tests: a config test for the fields, a scenario runner test, and a test of the effect in the target.

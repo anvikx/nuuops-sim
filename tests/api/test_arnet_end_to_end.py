@@ -43,6 +43,8 @@ BOX_WEST_X_MM, BOX_EAST_X_MM = 5850.0, 6150.0
 NEAR_FACE_MM = 35.0
 MIN_POINTS_ON_FACE = 10
 GOAL_OCCUPIED_TICK_COUNT = 100
+FREEZE_HOLD_S = 0.3
+FROZEN_TICK_COUNT = 3
 
 
 @pytest.fixture
@@ -243,3 +245,48 @@ def test_busy_arnet_port_fails_the_start_and_closes_the_run_log(root_dir: Path) 
 
     assert app.arnet_bound_port is None
     assert (root_dir / "run.jsonl").read_text().startswith('{"type":"header"')
+
+
+def test_frozen_laser_sends_equal_scans_while_the_robot_pose_changes(root_dir: Path) -> None:
+    # The fault a scan client must find from the data: each reply comes on time and the
+    # pose is new, but the scan points do not change.
+    async def main() -> None:
+        app = SimApplication(_options(root_dir))
+        task = asyncio.create_task(app.run())
+        control_port, arnet_port = await _wait_for_ports(app, task)
+        reader, writer = await asyncio.open_connection(LOOPBACK_HOST, arnet_port)
+        stream = ArnetPacketStream(reader, writer)
+        numbers_by_name = await _log_in(stream)
+        update_numbers = numbers_by_name["updateNumbers"]
+
+        subscribe = ArnetPayloadWriter()
+        subscribe.u16(numbers_by_name["Laser_1Current"])
+        subscribe.i32(SCAN_INTERVAL_MS)
+        stream.send(ArnetPacket(arnet_commands.CLIENT_REQUEST, subscribe.to_bytes()))
+        await _ask_once(stream, update_numbers)
+
+        async def step() -> tuple[bytes, tuple[int, int]]:
+            await request(control_port, "POST", "/step")
+            scan = (await _read(stream)).payload
+            numbers = ArnetPayloadReader(await _ask_once(stream, update_numbers))
+            numbers.i16()
+            return scan, (numbers.i32(), numbers.i32())
+
+        # The goto of the scenario starts the drive. Two ticks give a scan from a moving robot.
+        await step()
+        last_scan, _ = await step()
+        fault = {"type": "freeze_laser", "laser_name": "Laser_1", "hold_s": FREEZE_HOLD_S}
+        reply = await request(control_port, "POST", "/faults", fault)
+        frozen = [await step() for _ in range(FROZEN_TICK_COUNT)]
+        scan_after_hold, _ = await step()
+
+        await request(control_port, "POST", "/stop")
+        await asyncio.wait_for(task, WAIT_LIMIT_S)
+        await stream.close()
+
+        assert reply.status < 300
+        assert [scan for scan, _ in frozen] == [last_scan] * FROZEN_TICK_COUNT
+        assert len({position_mm for _, position_mm in frozen}) == FROZEN_TICK_COUNT
+        assert scan_after_hold != last_scan
+
+    asyncio.run(main())
