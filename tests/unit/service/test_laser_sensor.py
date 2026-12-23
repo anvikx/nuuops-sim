@@ -3,6 +3,7 @@ from unittest.mock import create_autospec
 import numpy as np
 import pytest
 
+from nuuops_sim.app.robot_builder import LASER_RANGE_NOISE_STD_MM, LASER_RANGE_STEP_MM
 from nuuops_sim.model import LaserSpec
 from nuuops_sim.port import SimEnginePort
 from nuuops_sim.runtime.seed_source import SeedSource
@@ -12,6 +13,8 @@ DT_S = 0.1
 MAX_RANGE_MM = 10000.0
 HIT_RANGE_MM = 4000.0
 BEAM_COUNT = 10000
+# Spread of one beam in the LD-90 capture (6.3 mm) and the limits of this check.
+MIN_STEPPED_STD_MM, MAX_STEPPED_STD_MM = 5.9, 6.7
 
 
 def fake_engine(ranges_mm):
@@ -26,11 +29,13 @@ def make_spec(beam_count=BEAM_COUNT, scan_rate_hz=10.0, mount_heading_deg=0.0, f
     )
 
 
-def make_sensor(seed=1, ranges_mm=None, noise_mm=50.0, dropout=0.1, **spec_args):
+def make_sensor(seed=1, ranges_mm=None, noise_mm=50.0, dropout=0.1, step_mm=0.0, **spec_args):
     spec = make_spec(**spec_args)
     if ranges_mm is None:
         ranges_mm = np.full(spec.beam_count, HIT_RANGE_MM)
-    noise = LaserNoiseModel(noise_mm, dropout, SeedSource(seed).random_for("laser"))
+    noise = LaserNoiseModel(
+        noise_mm, dropout, SeedSource(seed).random_for("laser"), range_step_mm=step_mm
+    )
     return LaserSensor(spec, fake_engine(ranges_mm), noise)
 
 
@@ -61,6 +66,34 @@ def test_noise_std_matches_over_many_beams():
     scan = scan_once(make_sensor(noise_mm=50.0, dropout=0.0))
     assert float(np.std(scan.ranges_mm - HIT_RANGE_MM)) == pytest.approx(50.0, rel=0.05)
     assert float(np.mean(scan.ranges_mm - HIT_RANGE_MM)) == pytest.approx(0.0, abs=2.0)
+
+
+def test_robot_noise_values_give_whole_steps_and_the_spread_of_the_capture():
+    # The LD-90 reports each beam in 10 mm steps. A detector limit of one step reacts to
+    # that jump, so smooth noise would hide the case.
+    sensor = make_sensor(
+        ranges_mm=np.full(BEAM_COUNT, HIT_RANGE_MM + 3.0),
+        noise_mm=LASER_RANGE_NOISE_STD_MM,
+        dropout=0.0,
+        step_mm=LASER_RANGE_STEP_MM,
+    )
+    ranges_mm = scan_once(sensor).ranges_mm
+    assert np.all(ranges_mm % LASER_RANGE_STEP_MM == 0.0)
+    assert MIN_STEPPED_STD_MM < float(np.std(ranges_mm)) < MAX_STEPPED_STD_MM
+    assert len(np.unique(ranges_mm)) > 1
+
+
+def test_a_range_step_keeps_no_hit_beams_at_max_range():
+    odd_max_range_mm = MAX_RANGE_MM
+    sensor = make_sensor(
+        ranges_mm=np.full(BEAM_COUNT, odd_max_range_mm), noise_mm=5.0, dropout=0.0, step_mm=30.0
+    )
+    assert np.all(scan_once(sensor).ranges_mm == odd_max_range_mm)
+
+
+def test_a_negative_range_step_is_refused():
+    with pytest.raises(ValueError, match="range_step_mm"):
+        LaserNoiseModel(1.0, 0.0, SeedSource(1).random_for("laser"), range_step_mm=-1.0)
 
 
 def test_no_hit_beams_stay_at_max_range():

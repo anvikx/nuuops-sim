@@ -14,7 +14,7 @@
 * Carts do not avoid anything. A cart can drive through the robot.
 * The robot plans around an obstacle only after it stops in front of it, not when it first sees it. The 1 s delay is assumed, not measured on the robot.
 * The battery fills to 100% at once when it drains to `battery_refill_percent` (30% in `ld90-nuusku.yaml`). The robot docks itself at 25% instead. Remove the field for a drain to empty.
-* Some profile values are `assumed`, for example laser range noise. They are not measured on the robot.
+* Some profile values are `assumed`, for example the laser scan rate and the maximum range. They are not measured on the robot.
 * In the window, a key held while the window loses focus keeps driving until you press and release it again. Matplotlib has no focus lost event.
 
 ## ArNetworking
@@ -35,4 +35,6 @@ The [ArNetworking scan server](arnetworking.md) follows one traffic capture from
 * Replies come at the end of a tick, so the timing has a grain of 100 ms. The robot sent late bursts and duplicate scans. The sim sends them only when a [scan fault](faults.md#scan-faults) asks for them, at the time the fault gives, not at random.
 * The cause of the duplicate scans and the late bursts on the robot is not known. The faults copy what the capture shows on the wire. It is assumed that a late burst keeps the packet order, and that a frozen laser keeps its points at the same map coordinates.
 * `delay_arnet_output` holds packets for whole ticks. A delay of 967 ms becomes 1000 ms.
-* The 10 mm laser range noise is an assumed profile value. It is not compared with a robot capture.
+* Laser range noise comes from one capture of `Laser_1` on a parked LD-90 (896 s, 427 beams): each beam reports in 10 mm steps with a spread of 6.3 mm. The sim uses Gaussian noise of 5.5 mm and then the 10 mm step. On the robot a beam changes its value in 50% of the scans, in the sim in about 55%. `Laser_2` was not measured and uses the same values.
+* The robot leaves out about 45 of the 475 beams of a `Laser_1` scan, in about 13 places, and the set changes from scan to scan. The cause is not known. The sim sends each beam that has a hit.
+* A sim scene and the capture are not yet compared through a leg detector. Do that before you trust a detector result from the sim.

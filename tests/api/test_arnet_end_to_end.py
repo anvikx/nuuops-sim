@@ -39,7 +39,7 @@ LOC_STATE_INITIALIZED = 0
 # the south, so Laser_1 sees the south face.
 BOX_SOUTH_FACE_Y_MM = -450.0
 BOX_WEST_X_MM, BOX_EAST_X_MM = 5850.0, 6150.0
-# Three times the 10 mm range noise of the profile, plus the rounding to whole mm.
+# Above three times the 6.3 mm spread of one beam, plus the rounding to whole mm.
 NEAR_FACE_MM = 35.0
 MIN_POINTS_ON_FACE = 10
 GOAL_OCCUPIED_TICK_COUNT = 100

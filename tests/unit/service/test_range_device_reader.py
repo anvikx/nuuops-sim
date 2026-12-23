@@ -45,7 +45,8 @@ def test_a_hit_ahead_lands_at_pose_plus_mount_plus_range() -> None:
     assert points.device_name == "Laser_1"
 
 
-def test_ignored_and_no_return_beams_are_absent_and_the_beam_order_stays() -> None:
+def test_ignored_and_no_return_beams_are_absent_and_beams_go_left_to_right() -> None:
+    # The LD-90 sends the scan from the left side of the robot to the right (angle down).
     sensors = ScriptedSensorPort(Pose(0.0, 0.0, 0.0))
     sensors.set_scan(
         LASER,
@@ -57,7 +58,7 @@ def test_ignored_and_no_return_beams_are_absent_and_the_beam_order_stays() -> No
 
     points = reader.current_points("Laser_1")
 
-    assert points.points_mm.tolist() == [[267, -950], [267, 2050]]
+    assert points.points_mm.tolist() == [[267, 2050], [267, -950]]
 
 
 def test_a_blind_laser_gives_a_scan_with_no_point() -> None:

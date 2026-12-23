@@ -36,7 +36,7 @@ A client can ask in two ways:
 
 The sim sends periodic replies at the end of a tick, after the sensors read the world. Thus the fastest rate is one reply for each tick (10 Hz), and a paused run sends none. The first reply of a new periodic request comes with the next tick.
 
-Laser noise is always on, so each scan is different from the one before. A client that passes a scan on only when it changed gets one scan for each tick.
+The points of a scan go from the left side of the robot to the right, as on the LD-90 (measured for `Laser_1`, assumed for `Laser_2`). Laser noise is always on, so each scan is different from the one before. A client that passes a scan on only when it changed gets one scan for each tick.
 
 Three [scan faults](faults.md#scan-faults) change this: a frozen laser, a repeated scan reply and late packets.
 

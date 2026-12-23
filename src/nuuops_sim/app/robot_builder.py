@@ -42,8 +42,12 @@ from nuuops_sim.service import (
     rules_from_profile,
 )
 
-# Neither value is in the map or the profile, so they are assumed (see AGENTS.md on sources).
-ASSUMED_LASER_RANGE_NOISE_STD_MM = 10.0
+# Measured on Laser_1 of one parked LD-90 (896 s, 427 beams): each beam reports in 10 mm
+# steps with a spread of 6.3 mm. Gaussian noise of 5.5 mm before the step gives that
+# spread. Laser_2 was not measured and uses the same values.
+LASER_RANGE_NOISE_STD_MM = 5.5
+LASER_RANGE_STEP_MM = 10.0
+# Not in the map or the profile, so it is assumed (see AGENTS.md on sources).
 ASSUMED_LASER_DROPOUT_RATIO = 0.0
 
 
@@ -121,9 +125,10 @@ class RobotBuilder:
                 laser,
                 engine,
                 LaserNoiseModel(
-                    ASSUMED_LASER_RANGE_NOISE_STD_MM,
+                    LASER_RANGE_NOISE_STD_MM,
                     ASSUMED_LASER_DROPOUT_RATIO,
                     self._seeds.random_for(f"laser:{laser.name}"),
+                    range_step_mm=LASER_RANGE_STEP_MM,
                 ),
             )
             for laser in body_spec.lasers

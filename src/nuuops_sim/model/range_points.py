@@ -9,7 +9,7 @@ POINT_COLUMNS = 2
 
 @dataclass(frozen=True, slots=True, eq=False)
 class RangePoints:
-    """The hits of one scan of a range device, in the map frame, in beam order.
+    """The hits of one scan of a range device, in the map frame, from the left beam to the right.
 
     points_mm has shape (N, 2) in whole millimetres. N is 0 when the device measured and
     no beam returned. The ARCL reply and the ArNetworking packet send these integers as

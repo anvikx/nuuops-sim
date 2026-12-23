@@ -78,9 +78,7 @@ MAP_SUFFIX = ".map"
 RUN_LOG_SUFFIX = ".jsonl"
 HALF = 0.5
 NO_ELAPSED_TIME_S = 0.0
-# Neither value is in the map or the profile, so they are assumed (see AGENTS.md on sources).
-ASSUMED_LASER_RANGE_NOISE_STD_MM = 10.0
-ASSUMED_LASER_DROPOUT_RATIO = 0.0
+# Not in the map or the profile, so it is assumed (see AGENTS.md on sources).
 ASSUMED_PERSON_RADIUS_MM = 250.0
 
 

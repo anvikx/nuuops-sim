@@ -49,8 +49,10 @@ class RangeDeviceReader(RangeDevicePort):
         # A beam with no return and a dropped beam both read max range.
         is_sent = (scan.ranges_mm < laser.max_range_mm) & ~is_ignored(scan.angles_deg, laser)
         # Scan angles already include the mount heading, only the mount position is added.
-        angles_rad = np.radians(scan.angles_deg[is_sent])
-        ranges_mm = scan.ranges_mm[is_sent]
+        # The LD-90 sends Laser_1 from the left side to the right, so the scan (angle up)
+        # is reversed. The order of Laser_2 on the robot is not measured.
+        angles_rad = np.radians(scan.angles_deg[is_sent][::-1])
+        ranges_mm = scan.ranges_mm[is_sent][::-1]
         robot_points_mm = np.column_stack(
             [
                 laser.mount_x_mm + ranges_mm * np.cos(angles_rad),
