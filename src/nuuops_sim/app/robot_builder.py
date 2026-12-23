@@ -7,10 +7,12 @@ from nuuops_sim.engine import (
     IRSimEngine,
     IRSimSceneBuilder,
     KeyboardDriveInput,
+    KeyboardPersonInput,
     PlacementButtons,
     RenderMode,
 )
 from nuuops_sim.model import Pose, RobotBodySpec, WorldModel
+from nuuops_sim.port import ManualDriveInput
 from nuuops_sim.runtime import SeedSource, SimClock
 from nuuops_sim.service import (
     BatteryModel,
@@ -55,7 +57,8 @@ class RobotBuilder:
     """Builds the robot objects of one run: engine, body, sensors, navigation, docking.
 
     The placement buttons are not part of the robot. They go to the engine, which owns the
-    window.
+    window. So do the person keys, which then are the only keys of the window: the manual
+    driver reads them too, and they drive the robot only while no person is placed.
     """
 
     def __init__(
@@ -65,18 +68,22 @@ class RobotBuilder:
         render_mode: RenderMode,
         trail_s: float,
         placement_buttons: PlacementButtons | None,
+        person_keys: KeyboardPersonInput | None = None,
     ) -> None:
         self._seeds = seeds
         self._clock = clock
         self._render_mode = render_mode
         self._trail_s = trail_s
         self._placement_buttons = placement_buttons
+        self._person_keys = person_keys
 
     def build(self, world: WorldModel, profile: RobotProfile, start_pose: Pose) -> RobotParts:
         body_spec = profile.to_body_spec()
-        keyboard = KeyboardDriveInput() if self._render_mode is RenderMode.WINDOW else None
+        window_keys = self._window_keys()
         engine = IRSimEngine(
-            IRSimSceneBuilder(self._render_mode, keyboard, self._trail_s, self._placement_buttons)
+            IRSimSceneBuilder(
+                self._render_mode, window_keys, self._trail_s, self._placement_buttons
+            )
         )
         engine.reset(world, body_spec, start_pose)
         body = RobotBody(engine, body_spec, profile.watchdog_timeout_s.require("watchdog"))
@@ -98,8 +105,8 @@ class RobotBuilder:
         )
         manual_driver = (
             None
-            if keyboard is None
-            else self._build_manual_driver(profile, body_spec, navigation, sensors, keyboard)
+            if window_keys is None
+            else self._build_manual_driver(profile, body_spec, navigation, sensors, window_keys)
         )
         has_window = self._render_mode is RenderMode.WINDOW
         planned_path_view = PlannedPathView(navigation, engine) if has_window else None
@@ -116,6 +123,15 @@ class RobotBuilder:
             planned_path_view,
             engine if has_window else None,
         )
+
+    def _window_keys(self) -> KeyboardDriveInput | KeyboardPersonInput | None:
+        if self._render_mode is not RenderMode.WINDOW:
+            return None
+        # The arrows drive the robot and walk the person. One object must read them, so
+        # that one held arrow never does both.
+        if self._person_keys is not None:
+            return self._person_keys
+        return KeyboardDriveInput()
 
     def _build_sensors(
         self, world: WorldModel, body_spec: RobotBodySpec, engine: IRSimEngine
@@ -142,7 +158,7 @@ class RobotBuilder:
         body_spec: RobotBodySpec,
         navigation: NavigationController,
         sensors: RobotSensors,
-        keyboard: KeyboardDriveInput,
+        keyboard: ManualDriveInput,
     ) -> ManualDriver:
         laser_names = tuple(laser.name for laser in body_spec.lasers)
         limiter = ObstacleSpeedLimiter(

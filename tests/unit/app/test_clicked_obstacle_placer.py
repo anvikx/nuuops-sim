@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 
 from nuuops_sim.app.clicked_obstacle_placer import (
@@ -12,11 +14,12 @@ from nuuops_sim.model import (
     CartPathEnd,
     CartPlan,
     DuplicateObstacleError,
+    ManualPlacementOutcome,
     ObstaclePlan,
     PersonPlan,
     Pose,
 )
-from nuuops_sim.port import ObstacleTarget
+from nuuops_sim.port import ManualPersonTarget, ObstacleTarget
 
 DT_S = 0.1
 CLICKED_POINT_MM = (2000.0, 3000.0)
@@ -48,6 +51,24 @@ class RecordingTarget(ObstacleTarget):
 
     def remove(self, obstacle_id: str) -> None:
         del self.plans[obstacle_id]
+
+
+class ManualPersonSlot(ManualPersonTarget):
+    """Stands in for the obstacle set: holds one key-walked person, or refuses."""
+
+    def __init__(self, refusal: ManualPlacementOutcome | DuplicateObstacleError | None = None):
+        self._refusal = refusal
+        self.plans: list[PersonPlan] = []
+
+    def place_manual_person(self, plan: PersonPlan) -> ManualPlacementOutcome:
+        if isinstance(self._refusal, DuplicateObstacleError):
+            raise self._refusal
+        if self._refusal is not None:
+            return self._refusal
+        if self.plans:
+            return ManualPlacementOutcome.ALREADY_PLACED
+        self.plans.append(plan)
+        return ManualPlacementOutcome.PLACED
 
 
 def _id_of(plan: ObstaclePlan) -> str:
@@ -117,3 +138,68 @@ def test_every_kind_gives_a_valid_plan(kind: PlacementKind) -> None:
     target = _placed(Placement(kind, points_mm))
 
     assert len(target.plans) == 1
+
+
+def test_clicked_person_goes_to_the_manual_person_target_when_there_is_one() -> None:
+    target = RecordingTarget()
+    slot = ManualPersonSlot()
+    buttons = QueuedButtons(Placement(PlacementKind.PERSON, (CLICKED_POINT_MM,)))
+
+    ClickedObstaclePlacer(buttons, target, slot).step(DT_S)
+
+    assert slot.plans == [PersonPlan("person-clicked-1", *CLICKED_POINT_MM)]
+    # The obstacle target would hand the person to the wandering people.
+    assert target.plans == {}
+
+
+def test_boxes_and_carts_are_placed_the_usual_way_with_a_manual_person_target() -> None:
+    target = RecordingTarget()
+    slot = ManualPersonSlot()
+    buttons = QueuedButtons(
+        Placement(PlacementKind.BOX, (CLICKED_POINT_MM,)),
+        Placement(PlacementKind.CART, CART_PATH_MM),
+    )
+
+    ClickedObstaclePlacer(buttons, target, slot).step(DT_S)
+
+    assert list(target.plans) == ["box-clicked-1", "cart-clicked-2"]
+    assert slot.plans == []
+
+
+def test_second_clicked_person_is_refused_with_a_warning(caplog) -> None:
+    slot = ManualPersonSlot()
+    buttons = QueuedButtons(
+        Placement(PlacementKind.PERSON, (CLICKED_POINT_MM,)),
+        Placement(PlacementKind.PERSON, ((7000.0, 7000.0),)),
+    )
+
+    with caplog.at_level(logging.WARNING):
+        ClickedObstaclePlacer(buttons, RecordingTarget(), slot).step(DT_S)
+
+    assert slot.plans == [PersonPlan("person-clicked-1", *CLICKED_POINT_MM)]
+    assert "remove the placed person first" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("refusal", "warning"),
+    [
+        (ManualPlacementOutcome.BLOCKED, "no room for the body at (2000, 3000) mm"),
+        (DuplicateObstacleError("person-clicked-1-leg-1"), "a leg id is in use"),
+    ],
+)
+def test_a_click_that_cannot_place_the_person_does_not_end_the_run(
+    caplog, refusal, warning
+) -> None:
+    # The placer runs in the tick loop. An error raised here would stop the simulator.
+    target = RecordingTarget()
+    buttons = QueuedButtons(
+        Placement(PlacementKind.PERSON, (CLICKED_POINT_MM,)),
+        Placement(PlacementKind.BOX, (CLICKED_POINT_MM,)),
+    )
+
+    with caplog.at_level(logging.WARNING):
+        ClickedObstaclePlacer(buttons, target, ManualPersonSlot(refusal)).step(DT_S)
+
+    assert warning in caplog.text
+    # The placement after the refused one is still done.
+    assert list(target.plans) == ["box-clicked-2"]

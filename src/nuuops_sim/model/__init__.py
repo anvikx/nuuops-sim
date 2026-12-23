@@ -22,6 +22,9 @@ from nuuops_sim.model.laser_scan import LaserScan
 from nuuops_sim.model.laser_spec import LaserSpec
 from nuuops_sim.model.localization_estimate import LocalizationEstimate
 from nuuops_sim.model.manual_drive_request import ManualDriveRequest
+from nuuops_sim.model.manual_person_spec import ManualPersonSpec
+from nuuops_sim.model.manual_person_state import ManualPersonState
+from nuuops_sim.model.manual_placement_outcome import ManualPlacementOutcome
 from nuuops_sim.model.map_point_cell import MAP_POINT_CELL_MM
 from nuuops_sim.model.move_task import MoveTask
 from nuuops_sim.model.obstacle_plan import ObstaclePlan
@@ -30,6 +33,7 @@ from nuuops_sim.model.obstacle_shape import ObstacleShape
 from nuuops_sim.model.odometry import Odometry
 from nuuops_sim.model.patrol_mode import PatrolMode
 from nuuops_sim.model.person import Person
+from nuuops_sim.model.person_move_request import PersonMoveRequest
 from nuuops_sim.model.person_plan import PersonPlan
 from nuuops_sim.model.pose import Pose
 from nuuops_sim.model.range_points import RangePoints
@@ -69,6 +73,9 @@ __all__ = [
     "LaserSpec",
     "LocalizationEstimate",
     "ManualDriveRequest",
+    "ManualPersonSpec",
+    "ManualPersonState",
+    "ManualPlacementOutcome",
     "MoveTask",
     "ObstaclePlan",
     "ObstaclePose",
@@ -76,6 +83,7 @@ __all__ = [
     "Odometry",
     "PatrolMode",
     "Person",
+    "PersonMoveRequest",
     "PersonPlan",
     "Pose",
     "RangePoints",

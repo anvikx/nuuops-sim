@@ -52,6 +52,7 @@ class ScenarioRunner:
         self._arnet = targets.arnet
         self._evaluators = tuple(evaluators)
         self._outcomes: dict[int, CheckOutcome] = {}
+        self._reported_failures: dict[str, CheckOutcome] = {}
         self._applied: list[AppliedFault] = []
         self._injected: list[FaultBody] = []
 
@@ -96,9 +97,21 @@ class ScenarioRunner:
             return False
         return len(self._outcomes) == len(self._evaluators)
 
+    def report_failure(self, check_name: str, reason: str, now_us: int) -> None:
+        """Fails the result for a rule that no scenario check covers. It does not end the run.
+
+        Only the first report of a check name counts, so the result names the first cause.
+        """
+        self._reported_failures.setdefault(
+            check_name,
+            CheckOutcome(
+                check_name=check_name, is_passed=False, reason=reason, decided_at_us=now_us
+            ),
+        )
+
     def result(self) -> ScenarioResult:
         outcomes = tuple(self._outcomes[index] for index in sorted(self._outcomes))
-        return ScenarioResult(self._scenario_name, outcomes)
+        return ScenarioResult(self._scenario_name, (*outcomes, *self._reported_failures.values()))
 
     def _apply(self, body: FaultBody) -> None:
         # One helper per fault target keeps each match small as the fault list grows.

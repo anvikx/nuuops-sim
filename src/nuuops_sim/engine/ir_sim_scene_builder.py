@@ -10,6 +10,7 @@ from numpy.typing import NDArray
 from nuuops_sim.engine.ir_sim_scene import IRSimScene
 from nuuops_sim.engine.ir_sim_units import MM_PER_M, deg_to_rad, mm_to_m
 from nuuops_sim.engine.keyboard_drive_input import KeyboardDriveInput
+from nuuops_sim.engine.keyboard_person_input import KeyboardPersonInput
 from nuuops_sim.engine.map_overlay import MapOverlay
 from nuuops_sim.engine.placement_buttons import PlacementButtons
 from nuuops_sim.engine.render_mode import RenderMode
@@ -67,7 +68,7 @@ class IRSimSceneBuilder:
     def __init__(
         self,
         render_mode: RenderMode = RenderMode.HEADLESS,
-        keyboard: KeyboardDriveInput | None = None,
+        keyboard: KeyboardDriveInput | KeyboardPersonInput | None = None,
         trail_s: float = DEFAULT_TRAIL_S,
         placement_buttons: PlacementButtons | None = None,
     ) -> None:

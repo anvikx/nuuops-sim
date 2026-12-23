@@ -3,7 +3,10 @@ import signal
 
 from nuuops_sim.api import ControlApi, ControlRouter
 from nuuops_sim.app.clicked_obstacle_placer import ClickedObstaclePlacer
+from nuuops_sim.app.manual_person_recorder import ManualPersonRecorder
+from nuuops_sim.app.person_control import PersonControl
 from nuuops_sim.app.robot_builder import RobotBuilder
+from nuuops_sim.app.robot_contact_check import RobotContactCheck
 from nuuops_sim.app.robot_parts import RobotParts
 from nuuops_sim.app.run_mode import RunMode
 from nuuops_sim.app.sim_controller import SimController
@@ -16,11 +19,11 @@ from nuuops_sim.config import (
     ScenarioLoader,
     ScenarioSpec,
 )
-from nuuops_sim.engine import PlacementButtons, RenderMode
+from nuuops_sim.engine import KeyboardPersonInput, PlacementButtons, RenderMode
 from nuuops_sim.importer.aria_map_importer import AriaMapImporter
 from nuuops_sim.importer.map_config_reader import MapConfigReader
 from nuuops_sim.log.run_log_writer import RunLogWriter
-from nuuops_sim.model import WorldModel
+from nuuops_sim.model import ManualPersonSpec, WorldModel
 from nuuops_sim.port.telemetry_port import TelemetryPort
 from nuuops_sim.protocol import (
     ArclCommandExecutor,
@@ -65,6 +68,8 @@ from nuuops_sim.scenario.scripted_command_player import ScriptedCommandPlayer
 from nuuops_sim.scenario.scripted_scenario_hooks import ScriptedScenarioHooks
 from nuuops_sim.scenario.scripted_wire_tap import ScriptedWireTap
 from nuuops_sim.service import (
+    BodyClearance,
+    ManualPerson,
     ObstacleSet,
     PeopleModel,
     WanderGoalPicker,
@@ -189,14 +194,24 @@ class SimApplication:
         seeds = SeedSource(spec.seed)
         options = self._options
         placement_buttons = PlacementButtons() if options.render_mode is RenderMode.WINDOW else None
+        is_person_manual = options.person_control is PersonControl.MANUAL
+        person_keys = KeyboardPersonInput() if is_person_manual else None
         robot = RobotBuilder(
-            seeds, clock, options.render_mode, options.trail_s, placement_buttons
+            seeds, clock, options.render_mode, options.trail_s, placement_buttons, person_keys
         ).build(world, profile, spec.to_pose())
-        obstacles = ObstacleSet(self._build_people(spec, world, seeds))
+        manual_person = (
+            None
+            if person_keys is None
+            else self._build_manual_person(person_keys, world, profile, robot)
+        )
+        obstacles = ObstacleSet(self._build_people(spec, world, seeds), manual_person)
         placer = (
             None
             if placement_buttons is None
-            else ClickedObstaclePlacer(placement_buttons, obstacles)
+            # With a key-walked person, a clicked person is that one and not a wanderer.
+            else ClickedObstaclePlacer(
+                placement_buttons, obstacles, None if manual_person is None else obstacles
+            )
         )
 
         inbox = CommandInbox()
@@ -220,6 +235,17 @@ class SimApplication:
         runner = self._build_scenario(spec, robot, server, targets, formatter)
         hooks = self._build_hooks(spec, runner, inbox, obstacles)
         entity_writer = self._build_entity_writer(robot.telemetry_source)
+        after_sensors = self._after_sensor_steppers(
+            robot, placer, entity_writer, mqtt_publisher, arnet_server
+        )
+        run_log = self._open_run_log(spec)
+        if manual_person is not None:
+            recorder = ManualPersonRecorder(manual_person, robot.engine, clock, run_log)
+            contact_check = RobotContactCheck(manual_person, clock, runner)
+            # Before the placer. A person clicked in this tick reaches the engine in the
+            # next tick, so no scan of this tick has it. A record of this tick would give
+            # the ground truth one tick before the laser can see the person.
+            after_sensors = (recorder, contact_check, *after_sensors)
         participants = TickParticipants(
             inbox,
             executor,
@@ -229,11 +255,11 @@ class SimApplication:
             robot.engine,
             robot.sensors,
             server,
-            self._after_sensor_steppers(robot, placer, entity_writer, mqtt_publisher, arnet_server),
+            after_sensors,
             robot.manual_driver,
             robot.frame_drawer,
+            person_keys,
         )
-        run_log = self._open_run_log(spec)
         runtime = SimRuntime(clock, self._build_pacer(), participants, hooks, run_log)
         # Without a window the sim would run on unseen, and only kill could end it.
         robot.engine.on_window_closed(runtime.stop)
@@ -249,6 +275,21 @@ class SimApplication:
             mqtt_publisher,
             control_api,
             arnet_server,
+        )
+
+    def _build_manual_person(
+        self,
+        person_keys: KeyboardPersonInput,
+        world: WorldModel,
+        profile: RobotProfile,
+        robot: RobotParts,
+    ) -> ManualPerson:
+        return ManualPerson(
+            person_keys,
+            BodyClearance(world, ASSUMED_PERSON_RADIUS_MM),
+            robot.engine,
+            profile.to_body_spec(),
+            ManualPersonSpec(ASSUMED_PERSON_RADIUS_MM),
         )
 
     def _build_people(

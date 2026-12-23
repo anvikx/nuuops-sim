@@ -5,11 +5,12 @@ import matplotlib
 import numpy as np
 import pytest
 from matplotlib import pyplot
+from matplotlib.backend_bases import KeyEvent
 
 from nuuops_sim.app.robot_builder import RobotBuilder
 from nuuops_sim.app.robot_parts import RobotParts
 from nuuops_sim.config import RobotProfileLoader
-from nuuops_sim.engine import RenderMode
+from nuuops_sim.engine import KeyboardPersonInput, RenderMode
 from nuuops_sim.importer.aria_map_importer import AriaMapImporter
 from nuuops_sim.importer.map_config_reader import MapConfigReader
 from nuuops_sim.model import Pose
@@ -37,10 +38,10 @@ def offscreen_figures() -> Iterator[None]:
     pyplot.close("all")
 
 
-def _build(render_mode: RenderMode) -> RobotParts:
+def _build(render_mode: RenderMode, person_keys: KeyboardPersonInput | None = None) -> RobotParts:
     profile = RobotProfileLoader().load(PROFILE_PATH, MapConfigReader().read(MAP_PATH))
     world = AriaMapImporter().load(MAP_PATH)
-    builder = RobotBuilder(SeedSource(SEED), SimClock(), render_mode, TRAIL_S, None)
+    builder = RobotBuilder(SeedSource(SEED), SimClock(), render_mode, TRAIL_S, None, person_keys)
     return builder.build(world, profile, START)
 
 
@@ -60,6 +61,23 @@ def test_window_draws_through_the_engine() -> None:
 
 def test_headless_has_no_frame_drawer() -> None:
     assert _build(RenderMode.HEADLESS).frame_drawer is None
+
+
+def test_window_alone_drives_the_robot_from_the_keys() -> None:
+    assert _build(RenderMode.WINDOW).manual_driver is not None
+
+
+@pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
+def test_person_keys_are_the_only_keys_of_the_window() -> None:
+    # The arrows drive the robot and walk the person. With a second key reader in the
+    # same window one held arrow could do both at once.
+    person_keys = KeyboardPersonInput()
+
+    parts = _build(RenderMode.WINDOW, person_keys)
+    KeyEvent("key_press_event", pyplot.gcf().canvas, "up")._process()
+
+    assert parts.manual_driver is not None
+    assert person_keys.request().linear_sign == 1
 
 
 def test_built_robot_serves_both_lasers_as_range_devices() -> None:

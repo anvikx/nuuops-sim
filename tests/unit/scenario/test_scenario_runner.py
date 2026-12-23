@@ -309,3 +309,46 @@ def test_injected_faults_apply_in_injection_order() -> None:
     runner.apply_due_faults(US)
 
     assert ports.calls == [("drop_next_lines", 1), ("fail_next_drive",)]
+
+
+def test_a_reported_failure_fails_a_run_with_no_checks_and_does_not_end_it() -> None:
+    # A rule that no scenario check covers (the robot touched a person) must reach the
+    # exit code. The run goes on, so the tester sees what the robot does next.
+    runner = ScenarioRunner("empty", [], _targets(RecordingPorts()), [])
+
+    runner.report_failure("no_contact", "the robot touched person p at tick 7", 7 * US)
+
+    assert not runner.is_finished(8 * US)
+    (outcome,) = runner.result().outcomes
+    assert (outcome.check_name, outcome.is_passed) == ("no_contact", False)
+    assert (outcome.reason, outcome.decided_at_us) == (
+        "the robot touched person p at tick 7",
+        7 * US,
+    )
+    assert runner.result().exit_code() == 1
+
+
+def test_a_reported_failure_fails_a_run_whose_checks_pass() -> None:
+    runner, evaluator = _runner([], RecordingPorts())
+
+    runner.report_failure("no_contact", "contact", 1 * US)
+    # The scenario check is still open, so the report alone must not finish the run.
+    assert not runner.is_finished(1 * US)
+    for stamp_us, line in [(2 * US, "A"), (3 * US, "B")]:
+        evaluator.on_line_sent(stamp_us, SESSION, line)
+
+    assert runner.is_finished(3 * US)
+    result = runner.result()
+    assert [outcome.is_passed for outcome in result.outcomes] == [True, False]
+    assert result.exit_code() == 1
+
+
+def test_only_the_first_report_of_a_failure_counts() -> None:
+    # The result must name the first cause, not the last of many.
+    runner = ScenarioRunner("empty", [], _targets(RecordingPorts()), [])
+
+    runner.report_failure("no_contact", "first", 1 * US)
+    runner.report_failure("no_contact", "second", 2 * US)
+
+    (outcome,) = runner.result().outcomes
+    assert (outcome.reason, outcome.decided_at_us) == ("first", 1 * US)

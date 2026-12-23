@@ -15,7 +15,11 @@
 * The robot plans around an obstacle only after it stops in front of it, not when it first sees it. The 1 s delay is assumed, not measured on the robot.
 * The battery fills to 100% at once when it drains to `battery_refill_percent` (30% in `ld90-nuusku.yaml`). The robot docks itself at 25% instead. Remove the field for a drain to empty.
 * Some profile values are `assumed`, for example the laser scan rate and the maximum range. They are not measured on the robot.
-* In the window, a key held while the window loses focus keeps driving until you press and release it again. Matplotlib has no focus lost event.
+* In the window, a key held while the window loses focus keeps driving until you press and release it again. Matplotlib has no focus lost event. With `--manual-person` the key stops after 0.6 s instead.
+* With `--manual-person`, the wandering people and the carts do not avoid the key-walked person. When one moves onto the person, the person can only step away from it.
+* The key-walked person needs the key repeat of the operating system to walk longer than 0.6 s. With a repeat delay above 0.6 s, or in `free_run` mode, a held key can walk in bursts. With `--manual-person` the same applies to a key that drives the robot.
+* The key-walked person keeps up to one grid cell (100 mm) more distance from walls than its radius needs.
+* No simulator reset exists, so the key-walked person has no reset behavior. Restart the sim for a new rehearsal.
 
 ## ArNetworking
 

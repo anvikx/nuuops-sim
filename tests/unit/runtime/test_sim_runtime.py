@@ -6,6 +6,7 @@ import pytest
 
 from nuuops_sim.log.run_log_writer import RunLogWriter
 from nuuops_sim.model import Pose
+from nuuops_sim.port import PersonMoveInput
 from nuuops_sim.protocol import StopCommand
 from nuuops_sim.runtime import (
     CommandInbox,
@@ -32,7 +33,12 @@ class RecordingPacer(Pacer):
 class Rig:
     """Every collaborator is a mock child of one parent, so call order is one list."""
 
-    def __init__(self, tmp_path: Path, finish_after_ticks: int | None = None) -> None:
+    def __init__(
+        self,
+        tmp_path: Path,
+        finish_after_ticks: int | None = None,
+        person_move_input: PersonMoveInput | None = None,
+    ) -> None:
         self.calls = MagicMock()
         self.inbox = CommandInbox()
         self.clock = SimClock()
@@ -63,6 +69,7 @@ class Rig:
         parts = TickParticipants(
             inbox=self.inbox,
             after_sensors=(self.battery,),
+            person_move_input=person_move_input,
             **self.mocks,
         )
         self.runtime = SimRuntime(
@@ -199,6 +206,17 @@ def test_paused_run_ticks_only_on_step_once(tmp_path: Path):
         await asyncio.wait_for(task, 1.0)
 
     asyncio.run(scenario())
+
+
+def test_pause_releases_the_person_keys(tmp_path: Path):
+    # A key release that comes while the run stands still can be lost. The person must
+    # not walk on at resume from a key that was held at the pause.
+    person_move_input = MagicMock(spec=PersonMoveInput)
+    rig = Rig(tmp_path, person_move_input=person_move_input)
+
+    rig.runtime.pause()
+
+    person_move_input.release.assert_called_once_with()
 
 
 def test_resume_continues_ticks(tmp_path: Path):

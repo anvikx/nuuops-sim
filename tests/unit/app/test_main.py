@@ -14,6 +14,7 @@ from nuuops_sim.app.main import (
     MQTT_USERNAME_ENV_NAME,
     main,
 )
+from nuuops_sim.app.person_control import PersonControl
 from nuuops_sim.app.sim_options import SimOptions
 from nuuops_sim.config import ScenarioLoader
 from nuuops_sim.engine import RenderMode
@@ -113,6 +114,43 @@ def test_view_flag_opens_the_window_only_when_given(
     main(["--scenario", str(tmp_path / "any.yaml"), *extra_arguments])
 
     assert seen_options[0].render_mode is expected_mode
+
+
+@pytest.mark.parametrize(
+    ("extra_arguments", "expected_control"),
+    [
+        (["--view"], PersonControl.AUTOMATIC),
+        (["--view", "--manual-person"], PersonControl.MANUAL),
+    ],
+)
+def test_manual_person_flag_gives_the_arrows_to_the_person(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    extra_arguments: list[str],
+    expected_control: PersonControl,
+) -> None:
+    # Existing runs must keep the wandering people and both robot key sets by default.
+    seen_options: list[SimOptions] = []
+    monkeypatch.setattr(main_module, "SimApplication", _recorder_of(seen_options))
+
+    main(["--scenario", str(tmp_path / "any.yaml"), *extra_arguments])
+
+    assert seen_options[0].person_control is expected_control
+
+
+def test_manual_person_without_the_window_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A person is placed with a click and walked with keys. Without the window the run
+    # would start with a mode that can do nothing, so it must not start.
+    seen_options: list[SimOptions] = []
+    monkeypatch.setattr(main_module, "SimApplication", _recorder_of(seen_options))
+
+    exit_code = main(["--scenario", str(tmp_path / "any.yaml"), "--manual-person"])
+
+    assert exit_code == EXIT_CODE_BAD_INPUT
+    assert "--manual-person needs --view" in capsys.readouterr().err
+    assert seen_options == []
 
 
 @pytest.mark.parametrize(

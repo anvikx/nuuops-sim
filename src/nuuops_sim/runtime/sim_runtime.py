@@ -51,6 +51,11 @@ class SimRuntime:
 
     def pause(self) -> None:
         self._is_running.clear()
+        # No tick samples the keys in a pause, so a key held now would still count at the
+        # resume or at a single step, and walk the person or drive the robot with nobody
+        # at the keys.
+        if self._parts.person_move_input is not None:
+            self._parts.person_move_input.release()
 
     def resume(self) -> None:
         self._is_running.set()

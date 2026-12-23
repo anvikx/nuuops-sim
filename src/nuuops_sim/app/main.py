@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from nuuops_sim.api.control_api import DEFAULT_CONTROL_HOST
+from nuuops_sim.app.person_control import PersonControl
 from nuuops_sim.app.run_mode import RunMode
 from nuuops_sim.app.sim_application import SimApplication
 from nuuops_sim.app.sim_options import SimOptions
@@ -111,6 +112,15 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="show the IR-SIM window, W S A D drive when idle (needs a display)",
     )
     parser.add_argument(
+        "--manual-person",
+        dest="person_control",
+        action="store_const",
+        const=PersonControl.MANUAL,
+        default=PersonControl.AUTOMATIC,
+        help="with --view: Add person places one person and the arrow keys walk it. The keys"
+        " drive the robot only while no person is placed",
+    )
+    parser.add_argument(
         "--trail-minutes",
         type=_trail_minutes,
         default=DEFAULT_TRAIL_S / SECONDS_PER_MINUTE,
@@ -151,6 +161,15 @@ def _arnet_settings(args: argparse.Namespace) -> ArnetSettings | None:
     return ArnetSettings(args.arnet_host, args.arnet_port, ArnetCredentials(username, password))
 
 
+def _person_control(args: argparse.Namespace) -> PersonControl:
+    """Raises ValueError for --manual-person with no window, where no person can be placed."""
+    person_control: PersonControl = args.person_control
+    if person_control is PersonControl.MANUAL and args.render_mode is not RenderMode.WINDOW:
+        msg = "--manual-person needs --view"
+        raise ValueError(msg)
+    return person_control
+
+
 def _summary(result: ScenarioResult) -> str:
     lines = [f"scenario {result.scenario_name}"]
     for outcome in result.outcomes:
@@ -175,6 +194,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         mqtt_settings = _mqtt_settings(args)
         arnet_settings = _arnet_settings(args)
+        person_control = _person_control(args)
     except ValueError as error:
         sys.stderr.write(f"cannot start: {error}\n")
         return EXIT_CODE_BAD_INPUT
@@ -194,6 +214,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         is_paused_at_start=args.start_paused,
         render_mode=args.render_mode,
         trail_s=args.trail_minutes * SECONDS_PER_MINUTE,
+        person_control=person_control,
     )
     try:
         result = asyncio.run(SimApplication(options).run())

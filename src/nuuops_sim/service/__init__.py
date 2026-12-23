@@ -1,4 +1,5 @@
 from nuuops_sim.service.battery_model import BatteryModel
+from nuuops_sim.service.body_clearance import BodyClearance
 from nuuops_sim.service.cart_motion import CartMotion
 from nuuops_sim.service.corridor_obstacle_finder import CorridorObstacleFinder
 from nuuops_sim.service.docking_controller import DockingController
@@ -8,8 +9,10 @@ from nuuops_sim.service.global_planner import GlobalPlanner
 from nuuops_sim.service.laser_hit_mapper import LaserHitMapper
 from nuuops_sim.service.laser_noise_model import LaserNoiseModel
 from nuuops_sim.service.laser_sensor import LaserSensor
+from nuuops_sim.service.leg_gait import LegGait
 from nuuops_sim.service.localization_score_model import LocalizationScoreModel
 from nuuops_sim.service.manual_driver import MANUAL_SPEED_RATIO, ManualDriver
+from nuuops_sim.service.manual_person import ManualPerson
 from nuuops_sim.service.map_reverse_room import MapReverseRoom
 from nuuops_sim.service.navigation_controller import NavigationController
 from nuuops_sim.service.navigation_planner import NavigationPlanner
@@ -36,6 +39,7 @@ from nuuops_sim.service.wander_goal_picker import WanderGoalPicker
 __all__ = [
     "MANUAL_SPEED_RATIO",
     "BatteryModel",
+    "BodyClearance",
     "CartMotion",
     "CorridorObstacleFinder",
     "DockingController",
@@ -45,8 +49,10 @@ __all__ = [
     "LaserHitMapper",
     "LaserNoiseModel",
     "LaserSensor",
+    "LegGait",
     "LocalizationScoreModel",
     "ManualDriver",
+    "ManualPerson",
     "MapReverseRoom",
     "NavigationController",
     "NavigationPlanner",

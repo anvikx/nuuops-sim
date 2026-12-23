@@ -1,3 +1,4 @@
+import logging
 from typing import assert_never
 
 from nuuops_sim.engine import Placement, PlacementButtons, PlacementKind
@@ -5,12 +6,14 @@ from nuuops_sim.model import (
     BoxPlacement,
     CartPathEnd,
     CartPlan,
+    DuplicateObstacleError,
+    ManualPlacementOutcome,
     ObstaclePlan,
     PersonPlan,
     Pose,
     RectangleShape,
 )
-from nuuops_sim.port import ObstacleTarget
+from nuuops_sim.port import ManualPersonTarget, ObstacleTarget
 
 # The box of scenarios/reroute-around-box.yaml, which the planner drives around.
 CLICKED_BOX_SHAPE = RectangleShape(600.0, 600.0)
@@ -19,6 +22,8 @@ CLICKED_BOX_HEADING_DEG = 0.0
 CLICKED_CART_SHAPE = RectangleShape(600.0, 400.0)
 CLICKED_CART_SPEED_MM_S = 300.0
 CLICKED_ID_PART = "clicked"
+
+_LOG = logging.getLogger(__name__)
 
 
 class ClickedObstaclePlacer:
@@ -29,16 +34,51 @@ class ClickedObstaclePlacer:
 
     A clicked person has no goal, so it wanders. A clicked cart drives from its first point to
     its second and back, again and again.
+
+    With a manual person target, a clicked person is the one person that the arrow keys walk.
+    It stands where it was clicked, and a click that cannot place it only logs a warning.
     """
 
-    def __init__(self, buttons: PlacementButtons, obstacles: ObstacleTarget) -> None:
+    def __init__(
+        self,
+        buttons: PlacementButtons,
+        obstacles: ObstacleTarget,
+        manual_person: ManualPersonTarget | None = None,
+    ) -> None:
         self._buttons = buttons
         self._obstacles = obstacles
+        self._manual_person = manual_person
         self._placed_count = 0
 
     def step(self, _dt_s: float) -> None:
         for placement in self._buttons.take_placements():
-            self._obstacles.add(self._plan(placement))
+            plan = self._plan(placement)
+            if self._manual_person is not None and isinstance(plan, PersonPlan):
+                self._place_manual_person(self._manual_person, plan)
+                continue
+            self._obstacles.add(plan)
+
+    def _place_manual_person(self, target: ManualPersonTarget, plan: PersonPlan) -> None:
+        try:
+            outcome = target.place_manual_person(plan)
+        except DuplicateObstacleError:
+            # The id of the body is new, but a leg id made from it is in use. A wrong click
+            # must not end the run.
+            _LOG.warning("clicked person %s not placed: a leg id is in use", plan.person_id)
+            return
+        match outcome:
+            case ManualPlacementOutcome.PLACED:
+                return
+            case ManualPlacementOutcome.ALREADY_PLACED:
+                _LOG.warning("clicked person not placed: remove the placed person first")
+            case ManualPlacementOutcome.BLOCKED:
+                _LOG.warning(
+                    "clicked person not placed: no room for the body at (%.0f, %.0f) mm",
+                    plan.start_x_mm,
+                    plan.start_y_mm,
+                )
+            case _:
+                assert_never(outcome)
 
     def _plan(self, placement: Placement) -> ObstaclePlan:
         obstacle_id = self._next_id(placement.kind)

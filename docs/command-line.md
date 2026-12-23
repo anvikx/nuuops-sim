@@ -21,6 +21,7 @@ uv run nuuops-sim [options]
 | `--control-host HOST`         | `127.0.0.1`                         | Control API listen address.                                                           |
 | `--start-paused`              | off                                 | Starts with the tick loop paused.                                                     |
 | `--view`                      | off                                 | Opens the IR-SIM window.                                                              |
+| `--manual-person`             | off                                 | The arrow keys walk one clicked person. The keys drive the robot only while no person is placed. Needs `--view`. See [Sim window](sim-window.md). |
 | `--trail-minutes MINUTES`     | `5`                                 | How much robot travel the window trail shows.                                         |
 | `--root PATH`                 | current directory                   | Folder that holds `profiles/`, `maps/`, `scenarios/` and `runs/`.                     |
 
@@ -49,6 +50,6 @@ uv run --env-file .env nuuops-sim --mqtt-url mqtts://127.0.0.1:8883
 | Code | Meaning                                                                                                                                           |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0    | The run ended and every check passed.                                                                                                             |
-| 1    | At least one check failed.                                                                                                                        |
+| 1    | At least one check failed, or the robot touched the key-walked person (`--manual-person`).                                                        |
 | 2    | The sim could not start: bad scenario, profile or map, a bad `--mqtt-url`, a missing MQTT or ArNetworking login, a missing CA file, a bad `--arnet-port`, or an OS error such as a port in use. |
 | 130  | Stopped with Ctrl+C.                                                                                                                              |
