@@ -31,6 +31,15 @@ class QueuedButtons:
 
     def __init__(self, *placements: Placement) -> None:
         self._placements = placements
+        self._is_removal_requested = False
+
+    def press_remove_all(self, *later_placements: Placement) -> None:
+        self._is_removal_requested = True
+        self._placements = later_placements
+
+    def take_removal_request(self) -> bool:
+        is_requested, self._is_removal_requested = self._is_removal_requested, False
+        return is_requested
 
     def take_placements(self) -> tuple[Placement, ...]:
         placements, self._placements = self._placements, ()
@@ -203,3 +212,63 @@ def test_a_click_that_cannot_place_the_person_does_not_end_the_run(
     assert warning in caplog.text
     # The placement after the refused one is still done.
     assert list(target.plans) == ["box-clicked-2"]
+
+
+def test_remove_all_takes_out_every_clicked_obstacle_and_no_other() -> None:
+    # A box of the scenario or the control API is part of the test setup, not a click.
+    existing = BoxPlacement("box-1", Pose(0.0, 0.0, 0.0), CLICKED_BOX_SHAPE)
+    target = RecordingTarget(existing)
+    buttons = QueuedButtons(
+        *(Placement(kind, CART_PATH_MM[: kind.point_count]) for kind in PlacementKind)
+    )
+    placer = ClickedObstaclePlacer(buttons, target)
+    placer.step(DT_S)
+    assert len(target.plans) == 1 + len(PlacementKind)
+
+    buttons.press_remove_all()
+    placer.step(DT_S)
+
+    assert target.plans == {"box-1": existing}
+
+
+def test_placement_after_remove_all_in_the_same_tick_stays() -> None:
+    target = RecordingTarget()
+    box = Placement(PlacementKind.BOX, (CLICKED_POINT_MM,))
+    buttons = QueuedButtons(box)
+    placer = ClickedObstaclePlacer(buttons, target)
+    placer.step(DT_S)
+
+    buttons.press_remove_all(box)
+    placer.step(DT_S)
+
+    assert list(target.plans) == ["box-clicked-2"]
+
+
+def test_remove_all_skips_an_obstacle_that_is_already_gone() -> None:
+    # The control API can remove a clicked obstacle first. An unknown id would end the tick.
+    target = RecordingTarget()
+    box = Placement(PlacementKind.BOX, (CLICKED_POINT_MM,))
+    buttons = QueuedButtons(box, box)
+    placer = ClickedObstaclePlacer(buttons, target)
+    placer.step(DT_S)
+    target.remove("box-clicked-1")
+
+    buttons.press_remove_all()
+    placer.step(DT_S)
+
+    assert target.plans == {}
+
+
+def test_remove_all_keeps_an_obstacle_that_took_over_a_clicked_id() -> None:
+    target = RecordingTarget()
+    buttons = QueuedButtons(Placement(PlacementKind.BOX, (CLICKED_POINT_MM,)))
+    placer = ClickedObstaclePlacer(buttons, target)
+    placer.step(DT_S)
+    target.remove("box-clicked-1")
+    successor = BoxPlacement("box-clicked-1", Pose(0.0, 0.0, 0.0), CLICKED_BOX_SHAPE)
+    target.add(successor)
+
+    buttons.press_remove_all()
+    placer.step(DT_S)
+
+    assert target.plans == {"box-clicked-1": successor}

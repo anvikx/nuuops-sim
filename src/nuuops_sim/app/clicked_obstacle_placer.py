@@ -37,6 +37,9 @@ class ClickedObstaclePlacer:
 
     With a manual person target, a clicked person is the one person that the arrow keys walk.
     It stands where it was clicked, and a click that cannot place it only logs a warning.
+
+    The remove button takes out only what this placer put in. Obstacles of the scenario and
+    of the control API stay.
     """
 
     def __init__(
@@ -49,14 +52,25 @@ class ClickedObstaclePlacer:
         self._obstacles = obstacles
         self._manual_person = manual_person
         self._placed_count = 0
+        self._placed_plans: dict[str, ObstaclePlan] = {}
 
     def step(self, _dt_s: float) -> None:
+        if self._buttons.take_removal_request():
+            self._remove_placed()
         for placement in self._buttons.take_placements():
             plan = self._plan(placement)
             if self._manual_person is not None and isinstance(plan, PersonPlan):
                 self._place_manual_person(self._manual_person, plan)
                 continue
             self._obstacles.add(plan)
+            self._placed_plans[_id_of(plan)] = plan
+
+    def _remove_placed(self) -> None:
+        for obstacle_id, plan in self._placed_plans.items():
+            # The control API can remove a clicked obstacle and give its id to another one.
+            if self._obstacles.plan_of(obstacle_id) == plan:
+                self._obstacles.remove(obstacle_id)
+        self._placed_plans.clear()
 
     def _place_manual_person(self, target: ManualPersonTarget, plan: PersonPlan) -> None:
         try:
@@ -68,7 +82,7 @@ class ClickedObstaclePlacer:
             return
         match outcome:
             case ManualPlacementOutcome.PLACED:
-                return
+                self._placed_plans[plan.person_id] = plan
             case ManualPlacementOutcome.ALREADY_PLACED:
                 _LOG.warning("clicked person not placed: remove the placed person first")
             case ManualPlacementOutcome.BLOCKED:
@@ -111,3 +125,7 @@ class ClickedObstaclePlacer:
             obstacle_id = f"{kind}-{CLICKED_ID_PART}-{self._placed_count}"
             if self._obstacles.plan_of(obstacle_id) is None:
                 return obstacle_id
+
+
+def _id_of(plan: ObstaclePlan) -> str:
+    return plan.person_id if isinstance(plan, PersonPlan) else plan.obstacle_id

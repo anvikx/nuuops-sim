@@ -17,36 +17,40 @@ BUTTON_LABELS = {
     PlacementKind.PERSON: "Add person",
     PlacementKind.CART: "Add cart",
 }
+REMOVE_ALL_LABEL = "Remove all"
 # The matplotlib Button default, so a button that is not armed looks like any other.
 IDLE_COLOR = "0.85"
 ARMED_COLOR = "gold"
 
 
 class PlacementButtons:
-    """One button per obstacle kind in the sim window.
+    """One button per obstacle kind in the sim window, and one to remove what they placed.
 
     A click on a button arms its kind. The next left clicks on the map, as many as the kind
     needs, place one obstacle and disarm the button. A second click on the armed button
     disarms it and drops the points clicked so far. A click while the toolbar pans or zooms
     places nothing.
+
+    The remove button also disarms, and drops the placements that nobody has taken yet.
     """
 
     def __init__(self) -> None:
         self._buttons: dict[PlacementKind, Button] = {}
+        self._remove_all_button: Button | None = None
         self._map_axes: Axes | None = None
         self._armed_kind: PlacementKind | None = None
         self._points_mm: list[tuple[float, float]] = []
         self._placements: list[Placement] = []
+        self._is_removal_requested = False
 
     def attach(self, figure: Figure, map_axes: Axes) -> None:
-        left, bottom, width, height = FIRST_BUTTON_BOUNDS
+        # Matplotlib holds widgets weakly. Without these references the buttons stop working.
         for index, kind in enumerate(PlacementKind):
-            button_left = left + index * (width + BUTTON_GAP)
-            button_axes = figure.add_axes((button_left, bottom, width, height))
-            button = Button(button_axes, BUTTON_LABELS[kind], color=IDLE_COLOR)
+            button = _add_button(figure, index, BUTTON_LABELS[kind])
             button.on_clicked(partial(self._on_button, kind))
-            # Matplotlib holds widgets weakly. Without this reference the button stops working.
             self._buttons[kind] = button
+        self._remove_all_button = _add_button(figure, len(PlacementKind), REMOVE_ALL_LABEL)
+        self._remove_all_button.on_clicked(self._on_remove_all)
 
         # add_axes makes the button current, and IR-SIM and the overlays draw on the current axes.
         figure.sca(map_axes)
@@ -58,6 +62,20 @@ class PlacementButtons:
         placements = tuple(self._placements)
         self._placements.clear()
         return placements
+
+    def take_removal_request(self) -> bool:
+        """Whether the remove button was pressed since the last call.
+
+        The placements still to take came after the press, so do the removal first.
+        """
+        is_requested = self._is_removal_requested
+        self._is_removal_requested = False
+        return is_requested
+
+    def _on_remove_all(self, _event: Event) -> None:
+        self._is_removal_requested = True
+        self._placements.clear()
+        self._arm(None)
 
     def _on_button(self, kind: PlacementKind, _event: Event) -> None:
         self._arm(None if kind is self._armed_kind else kind)
@@ -96,3 +114,10 @@ class PlacementButtons:
             button.color = color
             button.ax.set_facecolor(color)
             button.ax.figure.canvas.draw_idle()
+
+
+def _add_button(figure: Figure, index: int, label: str) -> Button:
+    left, bottom, width, height = FIRST_BUTTON_BOUNDS
+    button_left = left + index * (width + BUTTON_GAP)
+    button_axes = figure.add_axes((button_left, bottom, width, height))
+    return Button(button_axes, label, color=IDLE_COLOR)

@@ -16,7 +16,7 @@ from nuuops_sim.app.run_mode import RunMode
 from nuuops_sim.app.sim_application import SimApplication
 from nuuops_sim.app.sim_options import SimOptions
 from nuuops_sim.engine import IRSimEngine, PlacementKind, RenderMode
-from nuuops_sim.engine.placement_buttons import BUTTON_LABELS
+from nuuops_sim.engine.placement_buttons import BUTTON_LABELS, REMOVE_ALL_LABEL
 from nuuops_sim.model import ObstaclePose
 from nuuops_sim.scenario.scenario_result import ScenarioResult
 
@@ -60,6 +60,8 @@ EARLY_PLACE_AT_TICK = 2
 # goes down one tick later.
 WALK_FROM_TICK = PLACE_AT_TICK + 1
 RELEASE_AT_TICK = 30
+REMOVE_ALL_AT_TICK = 15
+PLACE_AGAIN_AT_TICK = 20
 WALK_SPEED_MM_PER_TICK = 40.0
 PERSON_ID = "person-clicked-1"
 LEG_IDS = {"person-clicked-1-leg-1", "person-clicked-1-leg-2"}
@@ -74,6 +76,8 @@ class WindowScript:
     hold_keys_from_tick: int = 1
     release_keys_at_tick: int | None = None
     place_person_at_tick: int | None = None
+    remove_all_at_tick: int | None = None
+    place_again_at_tick: int | None = None
     person_start_m: tuple[float, float] = PERSON_START_M
 
 
@@ -130,14 +134,15 @@ def _left_click(x_px: float, y_px: float) -> None:
 
 
 def _place_person_with_the_mouse(start_m: tuple[float, float]) -> None:
-    figure = pyplot.gcf()
-    (person_button_axes,) = [
-        axes
-        for axes in figure.axes
-        if any(text.get_text() == BUTTON_LABELS[PlacementKind.PERSON] for text in axes.texts)
+    _press_button(BUTTON_LABELS[PlacementKind.PERSON])
+    _left_click(*pyplot.gcf().gca().transData.transform(start_m))
+
+
+def _press_button(label: str) -> None:
+    (button_axes,) = [
+        axes for axes in pyplot.gcf().axes if any(text.get_text() == label for text in axes.texts)
     ]
-    _left_click(*person_button_axes.transAxes.transform((0.5, 0.5)))
-    _left_click(*figure.gca().transData.transform(start_m))
+    _left_click(*button_axes.transAxes.transform((0.5, 0.5)))
 
 
 def _run_window(
@@ -165,7 +170,9 @@ def _run_window(
             # A held key repeats its press, as the operating system does.
             event_name = "key_release_event" if is_released else "key_press_event"
             KeyEvent(event_name, canvas, key)._process()
-        if tick_count == script.place_person_at_tick:
+        if tick_count == script.remove_all_at_tick:
+            _press_button(REMOVE_ALL_LABEL)
+        if tick_count in (script.place_person_at_tick, script.place_again_at_tick):
             _place_person_with_the_mouse(script.person_start_m)
         if tick_count == script.close_at_tick:
             CloseEvent("close_event", canvas)._process()
@@ -328,3 +335,27 @@ def test_a_robot_that_drives_into_the_person_fails_the_run(
     assert (outcome.check_name, outcome.is_passed) == (ROBOT_CONTACT_CHECK_NAME, False)
     assert outcome.reason == f"the robot touched person {PERSON_ID} at tick {contact_ticks[0]}"
     assert run.result.exit_code() == 1
+
+
+@pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
+def test_remove_all_makes_room_for_a_new_person_without_a_restart(
+    root_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Only one key-walked person can exist, so a wrong click otherwise costs a restart.
+    options = _options(root_dir, "remove-all", NO_COMMANDS, PersonControl.MANUAL)
+    script = WindowScript(
+        close_at_tick=IDLE_RUN_TICKS,
+        place_person_at_tick=PLACE_AT_TICK,
+        remove_all_at_tick=REMOVE_ALL_AT_TICK,
+        place_again_at_tick=PLACE_AGAIN_AT_TICK,
+    )
+
+    _run_window(options, script, monkeypatch)
+
+    ticks_by_person: dict[object, list[object]] = {}
+    for person in _payloads(options, MANUAL_PERSON_RECORD_TYPE):
+        ticks_by_person.setdefault(person["person_id"], []).append(person["tick_count"])
+    assert ticks_by_person == {
+        PERSON_ID: list(range(PLACE_AT_TICK + 1, REMOVE_ALL_AT_TICK + 1)),
+        "person-clicked-2": list(range(PLACE_AGAIN_AT_TICK + 1, IDLE_RUN_TICKS + 1)),
+    }

@@ -8,7 +8,12 @@ from matplotlib.backend_bases import MouseButton, MouseEvent, NavigationToolbar2
 from matplotlib.figure import Figure
 
 from nuuops_sim.engine import Placement, PlacementButtons, PlacementKind
-from nuuops_sim.engine.placement_buttons import ARMED_COLOR, BUTTON_LABELS, IDLE_COLOR
+from nuuops_sim.engine.placement_buttons import (
+    ARMED_COLOR,
+    BUTTON_LABELS,
+    IDLE_COLOR,
+    REMOVE_ALL_LABEL,
+)
 
 MAP_LIMITS_M = (0.0, 10.0)
 
@@ -41,17 +46,19 @@ def _figure(axes: Axes) -> Figure:
     return figure
 
 
-def _button_axes(map_axes: Axes, kind: PlacementKind) -> Axes:
+def _button_axes(map_axes: Axes, label: str) -> Axes:
     figure = _figure(map_axes)
     return next(
-        axes
-        for axes in figure.axes
-        if any(text.get_text() == BUTTON_LABELS[kind] for text in axes.texts)
+        axes for axes in figure.axes if any(text.get_text() == label for text in axes.texts)
     )
 
 
 def _press_button(map_axes: Axes, kind: PlacementKind) -> None:
-    button_axes = _button_axes(map_axes, kind)
+    _press_label(map_axes, BUTTON_LABELS[kind])
+
+
+def _press_label(map_axes: Axes, label: str) -> None:
+    button_axes = _button_axes(map_axes, label)
     x_px, y_px = button_axes.transAxes.transform((0.5, 0.5))
     canvas = _figure(map_axes).canvas
     MouseEvent("button_press_event", canvas, x_px, y_px, MouseButton.LEFT)._process()
@@ -183,13 +190,49 @@ def test_placements_are_taken_once(buttons: PlacementButtons, map_axes: Axes) ->
 
 @pytest.mark.usefixtures("buttons")
 def test_armed_button_is_marked_until_the_placement(map_axes: Axes) -> None:
-    box_axes = _button_axes(map_axes, PlacementKind.BOX)
+    box_axes = _button_axes(map_axes, BUTTON_LABELS[PlacementKind.BOX])
 
     _press_button(map_axes, PlacementKind.BOX)
     assert matplotlib.colors.same_color(box_axes.get_facecolor(), ARMED_COLOR)
 
     _click_map(map_axes, 2.0, 3.0)
     assert matplotlib.colors.same_color(box_axes.get_facecolor(), IDLE_COLOR)
+
+
+def test_remove_all_is_requested_once_for_each_press(
+    buttons: PlacementButtons, map_axes: Axes
+) -> None:
+    assert not buttons.take_removal_request()
+
+    _press_label(map_axes, REMOVE_ALL_LABEL)
+
+    assert buttons.take_removal_request()
+    assert not buttons.take_removal_request()
+
+
+def test_remove_all_drops_the_placements_that_the_world_does_not_have_yet(
+    buttons: PlacementButtons, map_axes: Axes
+) -> None:
+    # Both clicks can come in one tick. The box clicked before the press must not appear.
+    _press_button(map_axes, PlacementKind.BOX)
+    _click_map(map_axes, 2.0, 3.0)
+    _press_label(map_axes, REMOVE_ALL_LABEL)
+    _press_button(map_axes, PlacementKind.PERSON)
+    _click_map(map_axes, 5.0, 5.0)
+
+    (placement,) = buttons.take_placements()
+    assert placement.kind is PlacementKind.PERSON
+
+
+def test_remove_all_cancels_the_armed_button(buttons: PlacementButtons, map_axes: Axes) -> None:
+    _press_button(map_axes, PlacementKind.CART)
+    _click_map(map_axes, 1.0, 1.0)
+    _press_label(map_axes, REMOVE_ALL_LABEL)
+    _click_map(map_axes, 6.0, 1.0)
+
+    cart_axes = _button_axes(map_axes, BUTTON_LABELS[PlacementKind.CART])
+    assert buttons.take_placements() == ()
+    assert matplotlib.colors.same_color(cart_axes.get_facecolor(), IDLE_COLOR)
 
 
 @pytest.mark.usefixtures("buttons")

@@ -41,8 +41,9 @@ The buttons under the map put obstacles into the running world. Click a button (
 
 * Each button places one obstacle. Click it again for the next one.
 * Click a gold button again to cancel.
+* **Remove all** removes every obstacle that you placed with the mouse, also the person that the arrow keys walk. It also cancels a gold button. Obstacles of the scenario and of the control API stay.
 * Clicks while the toolbar pans or zooms place nothing.
-* The ids are `box-clicked-1`, `person-clicked-2` and so on. Remove an obstacle with `DELETE /obstacles?id=<id>` on the [control API](control-api.md).
+* The ids are `box-clicked-1`, `person-clicked-2` and so on. To remove only one, use `DELETE /obstacles?id=<id>` on the [control API](control-api.md).
 * The sim does not check the place: a box on a wall or on the robot is accepted.
 * The other window keys (save, quit, zoom, and IR-SIM pause and reset) are off, so they cannot change the world behind the sim clock.
 
@@ -53,7 +54,7 @@ The buttons under the map put obstacles into the running world. Click a button (
 * While no person is placed, W, S, A, D and the arrows drive the robot as in the normal window.
 * While a person is placed, the arrows walk the person and no key drives the robot, also not W, S, A and D. A robot that drives by key stops when you place the person.
 * A key that is down when you place or remove the person does nothing until you release it. Press it again to walk or to drive.
-* **Add person** places the one person that the keys walk. It stands still and does not wander. A second click places nothing while that person exists. Remove it with `DELETE /obstacles?id=<id>` to place a new one.
+* **Add person** places the one person that the keys walk. It stands still and does not wander. A second click places nothing while that person exists. To place a new one, click **Remove all**, or remove only the person with `DELETE /obstacles?id=<id>`.
 * The click must leave room for the body (250 mm radius) from walls, forbidden areas, the robot and the other obstacles. If not, the sim logs a warning and places nothing.
 * Up and Down move the person along map Y. Right and Left move it along map X. The speed is 400 mm/s, also on a diagonal. Opposite keys cancel out.
 * A step that would put the body into a wall, the robot or an obstacle does not happen. The person does not slide along the wall.
