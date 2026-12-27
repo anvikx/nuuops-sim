@@ -33,11 +33,12 @@ When no goto, point goto or patrol runs, you can drive the robot from the keyboa
 
 The buttons under the map put obstacles into the running world. Click a button (it turns gold), then click the map.
 
-| Button     | Map clicks       | Obstacle                                                                |
-| ---------- | ---------------- | ----------------------------------------------------------------------- |
-| Add box    | 1                | A 600 x 600 mm box that stays there.                                    |
-| Add person | 1                | A person without a goal, who wanders.                                   |
-| Add cart   | 2: start and end | A 600 x 400 mm cart that drives from start to end and back at 300 mm/s. |
+| Button      | Map clicks       | Obstacle                                                                |
+| ----------- | ---------------- | ----------------------------------------------------------------------- |
+| Add box     | 1                | A 600 x 600 mm box that stays there.                                    |
+| Add person  | 1                | A person without a goal, who wanders. Add as many as you need.          |
+| Walk person | 1                | The one person that the arrow keys walk. See the next section.          |
+| Add cart    | 2: start and end | A 600 x 400 mm cart that drives from start to end and back at 300 mm/s. |
 
 * Each button places one obstacle. Click it again for the next one.
 * Click a gold button again to cancel.
@@ -49,17 +50,17 @@ The buttons under the map put obstacles into the running world. Click a button (
 
 ## Walking one person with the arrow keys
 
-`--manual-person` (with `--view`) is for a Follow Me rehearsal. NuuOps drives the robot through ARCL, and you walk the person that the robot must follow.
+**Walk person** is for a Follow Me rehearsal. NuuOps drives the robot through ARCL, and you walk the person that the robot must follow.
 
-* While no person is placed, W, S, A, D and the arrows drive the robot as in the normal window.
-* While a person is placed, the arrows walk the person and no key drives the robot, also not W, S, A and D. A robot that drives by key stops when you place the person.
-* A key that is down when you place or remove the person does nothing until you release it. Press it again to walk or to drive.
-* **Add person** places the one person that the keys walk. It stands still and does not wander. A second click places nothing while that person exists. To place a new one, click **Remove all**, or remove only the person with `DELETE /obstacles?id=<id>`.
+* While no walked person is placed, W, S, A, D and the arrows drive the robot. People from **Add person** do not change this.
+* While the walked person is placed, the arrows walk the person and no key drives the robot, also not W, S, A and D. A robot that drives by key stops when you place the walked person.
+* A key that is down when you place or remove the walked person does nothing until you release it. Press it again to walk or to drive.
+* The person stands where you click and does not wander. A second **Walk person** click places nothing while that person exists. To place a new one, click **Remove all**, or remove only the person with `DELETE /obstacles?id=<id>`.
 * The click must leave room for the body (250 mm radius) from walls, forbidden areas, the robot and the other obstacles. If not, the sim logs a warning and places nothing.
 * Up and Down move the person along map Y. Right and Left move it along map X. The speed is 400 mm/s, also on a diagonal. Opposite keys cancel out.
 * A step that would put the body into a wall, the robot or an obstacle does not happen. The person does not slide along the wall.
-* The laser sees two legs (55 mm radius, 240 mm apart), not the body. The legs step in turn, 300 mm for each step. These sizes are assumed, not measured.
-* A key press walks the person for 0.6 s of sim time at most. The key repeat of the operating system renews it while you hold the key. Thus a key release that the window did not get (you clicked the chat window) stops the person after 0.6 s. In this mode the same limit applies to a key that drives the robot.
+* The laser sees two legs (55 mm radius, 240 mm apart), not the body. A person from **Add person** or a scenario is one circle of 250 mm radius for the laser. The legs step in turn, 300 mm for each step. These sizes are assumed, not measured.
+* A key press walks the person for 0.6 s of sim time at most. The key repeat of the operating system renews it while you hold the key. Thus a key release that the window did not get (you clicked the chat window) stops the person after 0.6 s. The same limit applies to a key that drives the robot.
 * A short tap moves the person one tick: 40 mm, or 28 mm on each axis with two arrows.
 * Pause, the removal of the person and the close of the window release all keys.
 * The run log gets one `manual_person` record for each tick, from the first tick in which the laser can see the legs (the tick after the click), see [Architecture](architecture.md#run-log). The sim sends none of these values to a client.

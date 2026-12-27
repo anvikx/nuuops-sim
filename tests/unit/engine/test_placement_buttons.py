@@ -87,7 +87,9 @@ def test_map_click_without_an_armed_button_places_nothing(
     assert buttons.take_placements() == ()
 
 
-@pytest.mark.parametrize("kind", [PlacementKind.BOX, PlacementKind.PERSON])
+@pytest.mark.parametrize(
+    "kind", [PlacementKind.BOX, PlacementKind.PERSON, PlacementKind.WALKED_PERSON]
+)
 def test_one_click_places_one_obstacle_in_mm(
     buttons: PlacementButtons, map_axes: Axes, kind: PlacementKind
 ) -> None:
@@ -243,7 +245,12 @@ def test_map_axes_stay_current_after_attach(map_axes: Axes) -> None:
 
 @pytest.mark.parametrize(
     ("kind", "point_count"),
-    [(PlacementKind.BOX, 1), (PlacementKind.PERSON, 1), (PlacementKind.CART, 2)],
+    [
+        (PlacementKind.BOX, 1),
+        (PlacementKind.PERSON, 1),
+        (PlacementKind.WALKED_PERSON, 1),
+        (PlacementKind.CART, 2),
+    ],
 )
 def test_kind_needs_its_point_count(kind: PlacementKind, point_count: int) -> None:
     assert kind.point_count == point_count

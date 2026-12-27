@@ -102,7 +102,7 @@ The first line is the header. Then there is one `tick` record for each tick:
 {"type":"tick","stamp_us":100000,"payload":{"tick_count":1,"x_mm":5892.103973064245,"y_mm":-2546.00180227438,"heading_deg":88.35954258799654}}
 ```
 
-With `--manual-person`, each tick in which the engine has the legs of the placed person also has a `manual_person` record. The first one is in the tick after the click, because the click comes after the scan of its tick. The record has: `tick_count`, `person_id`, the body centre `x_mm` and `y_mm`, `heading_deg`, `leg_centres_mm`, the key request `move_x_sign` and `move_y_sign`, the true robot pose `robot_x_mm`, `robot_y_mm` and `robot_heading_deg`, and `is_touching_robot`.
+Each tick in which the engine has the legs of the key-walked person also has a `manual_person` record. The first one is in the tick after the click, because the click comes after the scan of its tick. The record has: `tick_count`, `person_id`, the body centre `x_mm` and `y_mm`, `heading_deg`, `leg_centres_mm`, the key request `move_x_sign` and `move_y_sign`, the true robot pose `robot_x_mm`, `robot_y_mm` and `robot_heading_deg`, and `is_touching_robot`.
 
 The pose is the true pose from the engine, not the localized pose. Read the log in code with `log/RunLogReader`, or page through it with `GET /log` on the [control API](control-api.md).
 

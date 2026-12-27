@@ -4,7 +4,6 @@ import signal
 from nuuops_sim.api import ControlApi, ControlRouter
 from nuuops_sim.app.clicked_obstacle_placer import ClickedObstaclePlacer
 from nuuops_sim.app.manual_person_recorder import ManualPersonRecorder
-from nuuops_sim.app.person_control import PersonControl
 from nuuops_sim.app.robot_builder import RobotBuilder
 from nuuops_sim.app.robot_contact_check import RobotContactCheck
 from nuuops_sim.app.robot_parts import RobotParts
@@ -193,9 +192,9 @@ class SimApplication:
         clock = SimClock()
         seeds = SeedSource(spec.seed)
         options = self._options
-        placement_buttons = PlacementButtons() if options.render_mode is RenderMode.WINDOW else None
-        is_person_manual = options.person_control is PersonControl.MANUAL
-        person_keys = KeyboardPersonInput() if is_person_manual else None
+        has_window = options.render_mode is RenderMode.WINDOW
+        placement_buttons = PlacementButtons() if has_window else None
+        person_keys = KeyboardPersonInput() if has_window else None
         robot = RobotBuilder(
             seeds, clock, options.render_mode, options.trail_s, placement_buttons, person_keys
         ).build(world, profile, spec.to_pose())
@@ -208,10 +207,7 @@ class SimApplication:
         placer = (
             None
             if placement_buttons is None
-            # With a key-walked person, a clicked person is that one and not a wanderer.
-            else ClickedObstaclePlacer(
-                placement_buttons, obstacles, None if manual_person is None else obstacles
-            )
+            else ClickedObstaclePlacer(placement_buttons, obstacles, obstacles)
         )
 
         inbox = CommandInbox()

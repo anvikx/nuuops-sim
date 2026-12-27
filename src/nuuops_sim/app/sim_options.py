@@ -2,7 +2,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from nuuops_sim.api.control_api import DEFAULT_CONTROL_HOST
-from nuuops_sim.app.person_control import PersonControl
 from nuuops_sim.app.run_mode import RunMode
 from nuuops_sim.engine import DEFAULT_TRAIL_S, RenderMode
 from nuuops_sim.protocol.arnet_settings import ArnetSettings
@@ -31,6 +30,3 @@ class SimOptions:
     is_paused_at_start: bool = False
     render_mode: RenderMode = RenderMode.HEADLESS
     trail_s: float = DEFAULT_TRAIL_S
-    # MANUAL acts only with the sim window: Add person places one person that the arrow keys
-    # walk, and no key drives the robot.
-    person_control: PersonControl = PersonControl.AUTOMATIC

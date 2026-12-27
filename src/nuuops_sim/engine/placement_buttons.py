@@ -15,6 +15,7 @@ BUTTON_GAP = 0.01
 BUTTON_LABELS = {
     PlacementKind.BOX: "Add box",
     PlacementKind.PERSON: "Add person",
+    PlacementKind.WALKED_PERSON: "Walk person",
     PlacementKind.CART: "Add cart",
 }
 REMOVE_ALL_LABEL = "Remove all"

@@ -14,7 +14,6 @@ from nuuops_sim.app.main import (
     MQTT_USERNAME_ENV_NAME,
     main,
 )
-from nuuops_sim.app.person_control import PersonControl
 from nuuops_sim.app.sim_options import SimOptions
 from nuuops_sim.config import ScenarioLoader
 from nuuops_sim.engine import RenderMode
@@ -116,26 +115,20 @@ def test_view_flag_opens_the_window_only_when_given(
     assert seen_options[0].render_mode is expected_mode
 
 
-@pytest.mark.parametrize(
-    ("extra_arguments", "expected_control"),
-    [
-        (["--view"], PersonControl.AUTOMATIC),
-        (["--view", "--manual-person"], PersonControl.MANUAL),
-    ],
-)
-def test_manual_person_flag_gives_the_arrows_to_the_person(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    extra_arguments: list[str],
-    expected_control: PersonControl,
+def test_manual_person_flag_changes_nothing_in_a_window_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Existing runs must keep the wandering people and both robot key sets by default.
+    # Each window run has the Walk person button now. Start commands from before it must
+    # still start the sim.
     seen_options: list[SimOptions] = []
     monkeypatch.setattr(main_module, "SimApplication", _recorder_of(seen_options))
+    arguments = ["--scenario", str(tmp_path / "any.yaml"), "--view"]
 
-    main(["--scenario", str(tmp_path / "any.yaml"), *extra_arguments])
+    main(arguments)
+    main([*arguments, "--manual-person"])
 
-    assert seen_options[0].person_control is expected_control
+    without_flag, with_flag = seen_options
+    assert with_flag == without_flag
 
 
 def test_manual_person_without_the_window_is_refused(

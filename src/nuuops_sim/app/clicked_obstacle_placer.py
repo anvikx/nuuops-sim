@@ -35,8 +35,8 @@ class ClickedObstaclePlacer:
     A clicked person has no goal, so it wanders. A clicked cart drives from its first point to
     its second and back, again and again.
 
-    With a manual person target, a clicked person is the one person that the arrow keys walk.
-    It stands where it was clicked, and a click that cannot place it only logs a warning.
+    The walked person is the one person that the arrow keys walk. It stands where it was
+    clicked, and a click that cannot place it only logs a warning.
 
     The remove button takes out only what this placer put in. Obstacles of the scenario and
     of the control API stay.
@@ -46,7 +46,7 @@ class ClickedObstaclePlacer:
         self,
         buttons: PlacementButtons,
         obstacles: ObstacleTarget,
-        manual_person: ManualPersonTarget | None = None,
+        manual_person: ManualPersonTarget,
     ) -> None:
         self._buttons = buttons
         self._obstacles = obstacles
@@ -59,8 +59,8 @@ class ClickedObstaclePlacer:
             self._remove_placed()
         for placement in self._buttons.take_placements():
             plan = self._plan(placement)
-            if self._manual_person is not None and isinstance(plan, PersonPlan):
-                self._place_manual_person(self._manual_person, plan)
+            if placement.kind is PlacementKind.WALKED_PERSON and isinstance(plan, PersonPlan):
+                self._place_manual_person(plan)
                 continue
             self._obstacles.add(plan)
             self._placed_plans[_id_of(plan)] = plan
@@ -72,9 +72,9 @@ class ClickedObstaclePlacer:
                 self._obstacles.remove(obstacle_id)
         self._placed_plans.clear()
 
-    def _place_manual_person(self, target: ManualPersonTarget, plan: PersonPlan) -> None:
+    def _place_manual_person(self, plan: PersonPlan) -> None:
         try:
-            outcome = target.place_manual_person(plan)
+            outcome = self._manual_person.place_manual_person(plan)
         except DuplicateObstacleError:
             # The id of the body is new, but a leg id made from it is in use. A wrong click
             # must not end the run.
@@ -103,7 +103,7 @@ class ClickedObstaclePlacer:
                 return BoxPlacement(
                     obstacle_id, Pose(x_mm, y_mm, CLICKED_BOX_HEADING_DEG), CLICKED_BOX_SHAPE
                 )
-            case PlacementKind.PERSON:
+            case PlacementKind.PERSON | PlacementKind.WALKED_PERSON:
                 (x_mm, y_mm), *_ = points_mm
                 return PersonPlan(obstacle_id, x_mm, y_mm)
             case PlacementKind.CART:

@@ -10,7 +10,6 @@ from matplotlib import pyplot
 from matplotlib.backend_bases import CloseEvent, KeyEvent, MouseButton, MouseEvent
 
 from nuuops_sim.app.manual_person_recorder import MANUAL_PERSON_RECORD_TYPE
-from nuuops_sim.app.person_control import PersonControl
 from nuuops_sim.app.robot_contact_check import ROBOT_CONTACT_CHECK_NAME
 from nuuops_sim.app.run_mode import RunMode
 from nuuops_sim.app.sim_application import SimApplication
@@ -63,8 +62,8 @@ RELEASE_AT_TICK = 30
 REMOVE_ALL_AT_TICK = 15
 PLACE_AGAIN_AT_TICK = 20
 WALK_SPEED_MM_PER_TICK = 40.0
-PERSON_ID = "person-clicked-1"
-LEG_IDS = {"person-clicked-1-leg-1", "person-clicked-1-leg-2"}
+PERSON_ID = "walked-person-clicked-1"
+LEG_IDS = {"walked-person-clicked-1-leg-1", "walked-person-clicked-1-leg-2"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +78,7 @@ class WindowScript:
     remove_all_at_tick: int | None = None
     place_again_at_tick: int | None = None
     person_start_m: tuple[float, float] = PERSON_START_M
+    person_kind: PlacementKind = PlacementKind.WALKED_PERSON
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,7 +109,6 @@ def _options(
     root_dir: Path,
     name: str,
     commands: str,
-    person_control: PersonControl,
     faults: str = NO_FAULTS,
 ) -> SimOptions:
     scenario_path = root_dir / f"{name}.yaml"
@@ -123,7 +122,6 @@ def _options(
         arcl_password=LOGIN_SECRET,
         run_log_path=root_dir / f"{name}.jsonl",
         render_mode=RenderMode.WINDOW,
-        person_control=person_control,
     )
 
 
@@ -133,8 +131,8 @@ def _left_click(x_px: float, y_px: float) -> None:
     MouseEvent("button_release_event", canvas, x_px, y_px, MouseButton.LEFT)._process()
 
 
-def _place_person_with_the_mouse(start_m: tuple[float, float]) -> None:
-    _press_button(BUTTON_LABELS[PlacementKind.PERSON])
+def _place_with_the_mouse(kind: PlacementKind, start_m: tuple[float, float]) -> None:
+    _press_button(BUTTON_LABELS[kind])
     _left_click(*pyplot.gcf().gca().transData.transform(start_m))
 
 
@@ -173,7 +171,7 @@ def _run_window(
         if tick_count == script.remove_all_at_tick:
             _press_button(REMOVE_ALL_LABEL)
         if tick_count in (script.place_person_at_tick, script.place_again_at_tick):
-            _place_person_with_the_mouse(script.person_start_m)
+            _place_with_the_mouse(script.person_kind, script.person_start_m)
         if tick_count == script.close_at_tick:
             CloseEvent("close_event", canvas)._process()
 
@@ -209,7 +207,7 @@ def test_keys_drive_the_robot_while_no_person_is_placed(
     root_dir: Path, monkeypatch: pytest.MonkeyPatch, keys: tuple[str, ...]
 ) -> None:
     # The tester drives the robot to the start of a rehearsal before a person exists.
-    options = _options(root_dir, "drive-first", NO_COMMANDS, PersonControl.MANUAL)
+    options = _options(root_dir, "drive-first", NO_COMMANDS)
 
     _run_window(options, WindowScript(IDLE_RUN_TICKS, keys), monkeypatch)
 
@@ -223,8 +221,8 @@ def test_no_key_drives_the_robot_while_a_person_is_placed(
 ) -> None:
     # NuuOps drives the robot through ARCL in a rehearsal. A key that the tester holds to
     # walk the person must not change the robot path before, during or after a goto.
-    with_keys = _options(root_dir, "with-keys", GOTO_COMMANDS, PersonControl.MANUAL)
-    no_keys = _options(root_dir, "no-keys", GOTO_COMMANDS, PersonControl.MANUAL)
+    with_keys = _options(root_dir, "with-keys", GOTO_COMMANDS)
+    no_keys = _options(root_dir, "no-keys", GOTO_COMMANDS)
     placement = {"place_person_at_tick": EARLY_PLACE_AT_TICK, "person_start_m": BEHIND_ROBOT_M}
 
     _run_window(
@@ -248,7 +246,7 @@ def test_a_key_held_through_the_placement_stops_the_robot_and_walks_nobody(
 ) -> None:
     # The tester pressed the key to drive the robot. After the click that places the
     # person, the robot must stand and the new person must not walk off under that key.
-    options = _options(root_dir, "handover", NO_COMMANDS, PersonControl.MANUAL)
+    options = _options(root_dir, "handover", NO_COMMANDS)
     script = WindowScript(
         close_at_tick=IDLE_RUN_TICKS, held_keys=("left",), place_person_at_tick=PLACE_AT_TICK
     )
@@ -265,23 +263,53 @@ def test_a_key_held_through_the_placement_stops_the_robot_and_walks_nobody(
 
 
 @pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
-def test_arrow_keys_still_drive_the_robot_without_the_mode(
+def test_a_wandering_person_leaves_the_keys_to_the_robot(
     root_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The mode is an option: a normal window run keeps its robot keys.
-    options = _options(root_dir, "robot-keys", NO_COMMANDS, PersonControl.AUTOMATIC)
+    # Add person and Walk person are separate. Only the walked person takes the keys, has
+    # a ground truth record and can fail the run.
+    options = _options(root_dir, "wanderer", NO_COMMANDS)
+    script = WindowScript(
+        close_at_tick=IDLE_RUN_TICKS,
+        held_keys=("left",),
+        place_person_at_tick=PLACE_AT_TICK,
+        person_kind=PlacementKind.PERSON,
+    )
 
-    _run_window(options, WindowScript(IDLE_RUN_TICKS, ROBOT_KEYS), monkeypatch)
+    run = _run_window(options, script, monkeypatch)
 
     poses = _robot_poses(options)
-    assert poses[0] != poses[-1]
+    assert set(run.first_tick_by_engine_id) == {"person-clicked-1"}
+    assert poses[-REST_TICKS] != poses[-1]
+    assert _payloads(options, MANUAL_PERSON_RECORD_TYPE) == []
+    assert run.result.outcomes == ()
+
+
+@pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
+def test_the_keys_drive_the_robot_again_after_remove_all(
+    root_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    options = _options(root_dir, "robot-again", NO_COMMANDS)
+    script = WindowScript(
+        close_at_tick=IDLE_RUN_TICKS,
+        held_keys=("left",),
+        hold_keys_from_tick=PLACE_AGAIN_AT_TICK,
+        place_person_at_tick=PLACE_AT_TICK,
+        remove_all_at_tick=REMOVE_ALL_AT_TICK,
+    )
+
+    _run_window(options, script, monkeypatch)
+
+    poses = _robot_poses(options)
+    assert len(set(poses[:REMOVE_ALL_AT_TICK])) == 1
+    assert poses[REMOVE_ALL_AT_TICK] != poses[-1]
 
 
 @pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
 def test_clicked_person_walks_with_the_arrows_and_the_robot_stays(
     root_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    options = _options(root_dir, "walk", NO_COMMANDS, PersonControl.MANUAL)
+    options = _options(root_dir, "walk", NO_COMMANDS)
     script = WindowScript(
         close_at_tick=IDLE_RUN_TICKS,
         held_keys=("right",),
@@ -323,7 +351,7 @@ def test_a_robot_that_drives_into_the_person_fails_the_run(
 ) -> None:
     # Follow Me must never touch the person. A rehearsal with a contact must not end with
     # exit code 0, or an automated run would count it as passed.
-    options = _options(root_dir, "contact", GOTO_COMMANDS, PersonControl.MANUAL, BLIND_LASERS)
+    options = _options(root_dir, "contact", GOTO_COMMANDS, BLIND_LASERS)
     script = WindowScript(close_at_tick=GOTO_RUN_TICKS, place_person_at_tick=EARLY_PLACE_AT_TICK)
 
     run = _run_window(options, script, monkeypatch)
@@ -342,7 +370,7 @@ def test_remove_all_makes_room_for_a_new_person_without_a_restart(
     root_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Only one key-walked person can exist, so a wrong click otherwise costs a restart.
-    options = _options(root_dir, "remove-all", NO_COMMANDS, PersonControl.MANUAL)
+    options = _options(root_dir, "remove-all", NO_COMMANDS)
     script = WindowScript(
         close_at_tick=IDLE_RUN_TICKS,
         place_person_at_tick=PLACE_AT_TICK,
@@ -357,5 +385,5 @@ def test_remove_all_makes_room_for_a_new_person_without_a_restart(
         ticks_by_person.setdefault(person["person_id"], []).append(person["tick_count"])
     assert ticks_by_person == {
         PERSON_ID: list(range(PLACE_AT_TICK + 1, REMOVE_ALL_AT_TICK + 1)),
-        "person-clicked-2": list(range(PLACE_AGAIN_AT_TICK + 1, IDLE_RUN_TICKS + 1)),
+        "walked-person-clicked-2": list(range(PLACE_AGAIN_AT_TICK + 1, IDLE_RUN_TICKS + 1)),
     }
