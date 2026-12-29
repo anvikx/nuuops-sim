@@ -3,11 +3,13 @@ from functools import partial
 from matplotlib.axes import Axes
 from matplotlib.backend_bases import Event, MouseButton, MouseEvent
 from matplotlib.figure import Figure
+from matplotlib.text import Text
 from matplotlib.widgets import Button
 
 from nuuops_sim.engine.ir_sim_units import m_to_mm
 from nuuops_sim.engine.placement import Placement
 from nuuops_sim.engine.placement_kind import PlacementKind
+from nuuops_sim.model import WalkingSpeedChange
 
 # Figure fractions (left, bottom, width, height): a row in the bottom left corner.
 FIRST_BUTTON_BOUNDS = (0.01, 0.01, 0.12, 0.05)
@@ -19,13 +21,25 @@ BUTTON_LABELS = {
     PlacementKind.CART: "Add cart",
 }
 REMOVE_ALL_LABEL = "Remove all"
+# To the right of the button row: the speed text, then its two buttons.
+# The right end of the text, so it stays next to the buttons at any window size.
+WALKING_SPEED_TEXT_POSITION = (0.89, 0.035)
+WALKING_SPEED_LABELS = {
+    WalkingSpeedChange.SLOWER: "-",
+    WalkingSpeedChange.FASTER: "+",
+}
+WALKING_SPEED_BUTTON_BOUNDS = {
+    WalkingSpeedChange.SLOWER: (0.90, 0.01, 0.04, 0.05),
+    WalkingSpeedChange.FASTER: (0.95, 0.01, 0.04, 0.05),
+}
 # The matplotlib Button default, so a button that is not armed looks like any other.
 IDLE_COLOR = "0.85"
 ARMED_COLOR = "gold"
 
 
 class PlacementButtons:
-    """One button per obstacle kind in the sim window, and one to remove what they placed.
+    """One button per obstacle kind in the sim window, one to remove what they placed,
+    and two for the speed of the walked person.
 
     A click on a button arms its kind. The next left clicks on the map, as many as the kind
     needs, place one obstacle and disarm the button. A second click on the armed button
@@ -33,6 +47,7 @@ class PlacementButtons:
     places nothing.
 
     The remove button also disarms, and drops the placements that nobody has taken yet.
+    A speed button leaves an armed button armed.
     """
 
     def __init__(self) -> None:
@@ -43,6 +58,10 @@ class PlacementButtons:
         self._points_mm: list[tuple[float, float]] = []
         self._placements: list[Placement] = []
         self._is_removal_requested = False
+        self._walking_speed_buttons: list[Button] = []
+        self._walking_speed_changes: list[WalkingSpeedChange] = []
+        self._walking_speed_label = ""
+        self._walking_speed_text: Text | None = None
 
     def attach(self, figure: Figure, map_axes: Axes) -> None:
         # Matplotlib holds widgets weakly. Without these references the buttons stop working.
@@ -52,6 +71,7 @@ class PlacementButtons:
             self._buttons[kind] = button
         self._remove_all_button = _add_button(figure, len(PlacementKind), REMOVE_ALL_LABEL)
         self._remove_all_button.on_clicked(self._on_remove_all)
+        self._add_walking_speed_controls(figure)
 
         # add_axes makes the button current, and IR-SIM and the overlays draw on the current axes.
         figure.sca(map_axes)
@@ -72,6 +92,32 @@ class PlacementButtons:
         is_requested = self._is_removal_requested
         self._is_removal_requested = False
         return is_requested
+
+    def take_walking_speed_changes(self) -> tuple[WalkingSpeedChange, ...]:
+        """The speed changes asked for since the last call, oldest first."""
+        changes = tuple(self._walking_speed_changes)
+        self._walking_speed_changes.clear()
+        return changes
+
+    def show_walking_speed(self, speed_mm_s: float) -> None:
+        """Shows the speed in the window, or keeps it for a window that comes later."""
+        self._walking_speed_label = f"Speed {speed_mm_s:.0f} mm/s"
+        if self._walking_speed_text is None:
+            return
+        # A new text marks the figure as changed, and the next frame of the sim draws it.
+        self._walking_speed_text.set_text(self._walking_speed_label)
+
+    def _add_walking_speed_controls(self, figure: Figure) -> None:
+        self._walking_speed_text = figure.text(
+            *WALKING_SPEED_TEXT_POSITION, self._walking_speed_label, ha="right", va="center"
+        )
+        for change, bounds in WALKING_SPEED_BUTTON_BOUNDS.items():
+            button = _add_button_at(figure, bounds, WALKING_SPEED_LABELS[change])
+            button.on_clicked(partial(self._on_walking_speed, change))
+            self._walking_speed_buttons.append(button)
+
+    def _on_walking_speed(self, change: WalkingSpeedChange, _event: Event) -> None:
+        self._walking_speed_changes.append(change)
 
     def _on_remove_all(self, _event: Event) -> None:
         self._is_removal_requested = True
@@ -120,5 +166,8 @@ class PlacementButtons:
 def _add_button(figure: Figure, index: int, label: str) -> Button:
     left, bottom, width, height = FIRST_BUTTON_BOUNDS
     button_left = left + index * (width + BUTTON_GAP)
-    button_axes = figure.add_axes((button_left, bottom, width, height))
-    return Button(button_axes, label, color=IDLE_COLOR)
+    return _add_button_at(figure, (button_left, bottom, width, height), label)
+
+
+def _add_button_at(figure: Figure, bounds: tuple[float, float, float, float], label: str) -> Button:
+    return Button(figure.add_axes(bounds), label, color=IDLE_COLOR)

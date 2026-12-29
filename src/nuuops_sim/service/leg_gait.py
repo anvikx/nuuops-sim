@@ -7,7 +7,8 @@ from nuuops_sim.model import ManualPersonSpec
 # The swinging foot moves at most this many times the body travel, measured from the body.
 # Steady walking needs 1. The rest lets a foot that a turn left behind catch up.
 MAX_SWING_GAIN = 2.0
-# A foot settles at the speed it swings at in steady walking: twice the body speed.
+# A foot settles at twice the start speed of the walk, which is the speed it swings at
+# there. The speed buttons do not change how fast a stopped person settles.
 SETTLE_SPEED_GAIN = 2.0
 # One tick of walking needs one support change. A step much shorter than the tick travel
 # would need many, so past this count the feet ride with the body for the rest of the walk.

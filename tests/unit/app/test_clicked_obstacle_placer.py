@@ -18,6 +18,7 @@ from nuuops_sim.model import (
     ObstaclePlan,
     PersonPlan,
     Pose,
+    WalkingSpeedChange,
 )
 from nuuops_sim.port import ManualPersonTarget, ObstacleTarget
 
@@ -32,6 +33,15 @@ class QueuedButtons:
     def __init__(self, *placements: Placement) -> None:
         self._placements = placements
         self._is_removal_requested = False
+        self.speed_changes: tuple[WalkingSpeedChange, ...] = ()
+        self.shown_speeds_mm_s: list[float] = []
+
+    def take_walking_speed_changes(self) -> tuple[WalkingSpeedChange, ...]:
+        changes, self.speed_changes = self.speed_changes, ()
+        return changes
+
+    def show_walking_speed(self, speed_mm_s: float) -> None:
+        self.shown_speeds_mm_s.append(speed_mm_s)
 
     def press_remove_all(self, *later_placements: Placement) -> None:
         self._is_removal_requested = True
@@ -62,7 +72,19 @@ class RecordingTarget(ObstacleTarget):
         del self.plans[obstacle_id]
 
 
-class ManualPersonSlot(ManualPersonTarget):
+class SpeedTarget(ManualPersonTarget):
+    """Walks 100 mm/s faster or slower for each change."""
+
+    speed_mm_s = 400.0
+
+    def walking_speed_mm_s(self) -> float:
+        return self.speed_mm_s
+
+    def change_walking_speed(self, change: WalkingSpeedChange) -> None:
+        self.speed_mm_s += 100.0 if change is WalkingSpeedChange.FASTER else -100.0
+
+
+class ManualPersonSlot(SpeedTarget):
     """Stands in for the obstacle set: holds one key-walked person, or refuses."""
 
     def __init__(self, refusal: ManualPlacementOutcome | DuplicateObstacleError | None = None):
@@ -80,7 +102,7 @@ class ManualPersonSlot(ManualPersonTarget):
         return ManualPlacementOutcome.PLACED
 
 
-class World(RecordingTarget, ManualPersonTarget):
+class World(RecordingTarget, SpeedTarget):
     """Both targets in one, as the obstacle set is: the walked person has a plan there too."""
 
     def place_manual_person(self, plan: PersonPlan) -> ManualPlacementOutcome:
@@ -291,3 +313,15 @@ def test_remove_all_keeps_an_obstacle_that_took_over_a_clicked_id() -> None:
     placer.step(DT_S)
 
     assert target.plans == {"box-clicked-1": successor}
+
+
+def test_window_shows_the_speed_from_the_start_and_after_each_change() -> None:
+    buttons = QueuedButtons()
+    placer = ClickedObstaclePlacer(buttons, RecordingTarget(), ManualPersonSlot())
+    assert buttons.shown_speeds_mm_s == [400.0]
+
+    buttons.speed_changes = (WalkingSpeedChange.FASTER, WalkingSpeedChange.FASTER)
+    placer.step(DT_S)
+    placer.step(DT_S)
+
+    assert buttons.shown_speeds_mm_s[-1] == 600.0

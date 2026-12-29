@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from itertools import pairwise
 
 import matplotlib
 import pytest
@@ -13,7 +14,9 @@ from nuuops_sim.engine.placement_buttons import (
     BUTTON_LABELS,
     IDLE_COLOR,
     REMOVE_ALL_LABEL,
+    WALKING_SPEED_LABELS,
 )
+from nuuops_sim.model import WalkingSpeedChange
 
 MAP_LIMITS_M = (0.0, 10.0)
 
@@ -254,3 +257,55 @@ def test_map_axes_stay_current_after_attach(map_axes: Axes) -> None:
 )
 def test_kind_needs_its_point_count(kind: PlacementKind, point_count: int) -> None:
     assert kind.point_count == point_count
+
+
+def test_speed_buttons_ask_for_each_change_once(buttons: PlacementButtons, map_axes: Axes) -> None:
+    _press_label(map_axes, WALKING_SPEED_LABELS[WalkingSpeedChange.FASTER])
+    _press_label(map_axes, WALKING_SPEED_LABELS[WalkingSpeedChange.FASTER])
+    _press_label(map_axes, WALKING_SPEED_LABELS[WalkingSpeedChange.SLOWER])
+
+    assert buttons.take_walking_speed_changes() == (
+        WalkingSpeedChange.FASTER,
+        WalkingSpeedChange.FASTER,
+        WalkingSpeedChange.SLOWER,
+    )
+    assert buttons.take_walking_speed_changes() == ()
+
+
+def test_speed_button_keeps_the_armed_button(buttons: PlacementButtons, map_axes: Axes) -> None:
+    # The tester can set the speed between the click on Walk person and the click on the map.
+    _press_button(map_axes, PlacementKind.WALKED_PERSON)
+    _press_label(map_axes, WALKING_SPEED_LABELS[WalkingSpeedChange.FASTER])
+    _click_map(map_axes, 2.0, 3.0)
+
+    assert len(buttons.take_placements()) == 1
+
+
+def test_window_shows_the_latest_walking_speed(buttons: PlacementButtons, map_axes: Axes) -> None:
+    buttons.show_walking_speed(400.0)
+    buttons.show_walking_speed(600.0)
+
+    assert [text.get_text() for text in _figure(map_axes).texts] == ["Speed 600 mm/s"]
+
+
+def test_speed_set_before_the_window_exists_is_shown_in_it(map_axes: Axes) -> None:
+    placement_buttons = PlacementButtons()
+    placement_buttons.show_walking_speed(400.0)
+    placement_buttons.attach(_figure(map_axes), map_axes)
+
+    assert [text.get_text() for text in _figure(map_axes).texts] == ["Speed 400 mm/s"]
+
+
+def test_bottom_row_has_no_overlap_and_fits_the_window(
+    buttons: PlacementButtons, map_axes: Axes
+) -> None:
+    # The longest speed text must not cover a button.
+    buttons.show_walking_speed(1400.0)
+    figure = _figure(map_axes)
+    figure.canvas.draw()
+    row = [axes.get_window_extent() for axes in figure.axes if axes is not map_axes]
+    row += [text.get_window_extent() for text in figure.texts]
+    row.sort(key=lambda box: box.x0)
+
+    assert all(left.x1 <= right.x0 for left, right in pairwise(row))
+    assert row[-1].x1 <= figure.bbox.x1

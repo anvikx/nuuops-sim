@@ -14,6 +14,7 @@ DEFAULT_LEG_SPACING_VARIATION_MM = 20.0
 DEFAULT_STEP_LENGTH_MM = 370.0
 DEFAULT_STEP_LENGTH_VARIATION_MM = 80.0
 DEFAULT_MIN_FOOT_GAP_MM = 105.0
+# The speed at the start of a run. The window buttons change it.
 DEFAULT_WALKING_SPEED_MM_S = 400.0
 # The size of the body itself, assumed. The body circle is larger, to hold a full step.
 DEFAULT_CONTACT_RADIUS_MM = 250.0

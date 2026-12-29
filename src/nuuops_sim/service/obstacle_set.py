@@ -10,6 +10,7 @@ from nuuops_sim.model import (
     ObstaclePlan,
     ObstaclePose,
     PersonPlan,
+    WalkingSpeedChange,
 )
 from nuuops_sim.port import ManualPersonTarget, ObstacleTarget
 from nuuops_sim.service.cart_motion import CartMotion
@@ -47,12 +48,16 @@ class ObstacleSet(ObstacleTarget, ManualPersonTarget):
                 assert_never(plan)
 
     def place_manual_person(self, plan: PersonPlan) -> ManualPlacementOutcome:
-        if self._manual_person is None:
-            msg = "this obstacle set was built without a key-walked person"
-            raise RuntimeError(msg)
+        manual_person = self._require_manual_person()
         for obstacle_id in (plan.person_id, *ManualPerson.leg_ids_of(plan.person_id)):
             self._require_new_id(obstacle_id)
-        return self._manual_person.place(plan, self._placed_poses())
+        return manual_person.place(plan, self._placed_poses())
+
+    def walking_speed_mm_s(self) -> float:
+        return self._require_manual_person().walking_speed_mm_s
+
+    def change_walking_speed(self, change: WalkingSpeedChange) -> None:
+        self._require_manual_person().change_walking_speed(change)
 
     def remove(self, obstacle_id: str) -> None:
         if self._manual_person is not None and self._is_manual_person(obstacle_id):
@@ -94,6 +99,12 @@ class ObstacleSet(ObstacleTarget, ManualPersonTarget):
             *(box.obstacle_pose() for box in self._boxes.values()),
             *(cart.obstacle_pose() for cart in self._carts.values()),
         )
+
+    def _require_manual_person(self) -> ManualPerson:
+        if self._manual_person is None:
+            msg = "this obstacle set was built without a key-walked person"
+            raise RuntimeError(msg)
+        return self._manual_person
 
     def _manual_plan(self) -> PersonPlan | None:
         return None if self._manual_person is None else self._manual_person.plan

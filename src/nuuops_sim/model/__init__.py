@@ -47,6 +47,7 @@ from nuuops_sim.model.route import Route
 from nuuops_sim.model.set_heading_task import SetHeadingTask
 from nuuops_sim.model.twist import Twist
 from nuuops_sim.model.unknown_obstacle_error import UnknownObstacleError
+from nuuops_sim.model.walking_speed_change import WalkingSpeedChange
 from nuuops_sim.model.world_model import WorldModel
 
 __all__ = [
@@ -98,6 +99,7 @@ __all__ = [
     "SetHeadingTask",
     "Twist",
     "UnknownObstacleError",
+    "WalkingSpeedChange",
     "WorldModel",
     "wrap_deg",
 ]

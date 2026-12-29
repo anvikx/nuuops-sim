@@ -13,6 +13,7 @@ from nuuops_sim.model import (
     PersonPlan,
     Pose,
     RobotBodySpec,
+    WalkingSpeedChange,
     WorldModel,
 )
 from nuuops_sim.port import PersonMoveInput, SimEnginePort
@@ -341,3 +342,52 @@ def test_state_carries_the_ground_truth_of_the_tick(placed):
     assert (state.x_mm, state.y_mm) == pytest.approx((5000.0, 4540.0))
     assert state.move_request == UP
     assert state.leg_centres_mm == tuple((leg.x_mm, leg.y_mm) for leg in placed.person.leg_poses())
+
+
+@pytest.mark.parametrize(
+    ("change", "tick_travel_mm"),
+    [(WalkingSpeedChange.FASTER, 60.0), (WalkingSpeedChange.SLOWER, 20.0)],
+)
+def test_speed_change_applies_to_the_next_step(placed, change, tick_travel_mm):
+    placed.walk(RIGHT)
+    x_before_mm, _ = placed.centre_mm()
+
+    placed.person.change_walking_speed(change)
+    placed.walk(RIGHT)
+
+    x_mm, _ = placed.centre_mm()
+    assert x_mm - x_before_mm == pytest.approx(tick_travel_mm)
+
+
+@pytest.mark.parametrize(
+    ("change", "limit_mm_s"),
+    [(WalkingSpeedChange.FASTER, 1400.0), (WalkingSpeedChange.SLOWER, 200.0)],
+)
+def test_speed_stops_at_its_limit(rig, change, limit_mm_s):
+    # At 0 the keys would do nothing, and a negative speed would walk against the key.
+    for _ in range(20):
+        rig.person.change_walking_speed(change)
+
+    assert rig.person.walking_speed_mm_s == limit_mm_s
+
+
+def test_speed_stays_for_the_next_placement(placed):
+    placed.person.change_walking_speed(WalkingSpeedChange.FASTER)
+    placed.person.remove()
+    placed.person.place(PLAN, ())
+
+    assert placed.person.walking_speed_mm_s == 600.0
+
+
+def test_legs_stay_inside_the_body_at_the_highest_speed(placed):
+    # Only the body circle is checked against walls, so a leg outside it could be in a wall.
+    for _ in range(5):
+        placed.person.change_walking_speed(WalkingSpeedChange.FASTER)
+
+    for request in (RIGHT, UP, RIGHT, DOWN, RELEASED, UP):
+        for _ in range(7):
+            placed.walk(request)
+            centre_mm = placed.centre_mm()
+            for leg in placed.person.leg_poses():
+                foot_distance_mm = math.dist((leg.x_mm, leg.y_mm), centre_mm)
+                assert foot_distance_mm + leg.shape.outer_radius_mm <= SPEC.body_radius_mm + 1e-6

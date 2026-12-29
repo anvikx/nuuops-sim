@@ -15,8 +15,12 @@ from nuuops_sim.app.run_mode import RunMode
 from nuuops_sim.app.sim_application import SimApplication
 from nuuops_sim.app.sim_options import SimOptions
 from nuuops_sim.engine import IRSimEngine, PlacementKind, RenderMode
-from nuuops_sim.engine.placement_buttons import BUTTON_LABELS, REMOVE_ALL_LABEL
-from nuuops_sim.model import ObstaclePose
+from nuuops_sim.engine.placement_buttons import (
+    BUTTON_LABELS,
+    REMOVE_ALL_LABEL,
+    WALKING_SPEED_LABELS,
+)
+from nuuops_sim.model import ObstaclePose, WalkingSpeedChange
 from nuuops_sim.scenario.scenario_result import ScenarioResult
 
 REPO = Path(__file__).resolve().parents[3]
@@ -61,7 +65,9 @@ WALK_FROM_TICK = PLACE_AT_TICK + 1
 RELEASE_AT_TICK = 30
 REMOVE_ALL_AT_TICK = 15
 PLACE_AGAIN_AT_TICK = 20
+SPEED_UP_AT_TICK = 15
 WALK_SPEED_MM_PER_TICK = 40.0
+FASTER_WALK_SPEED_MM_PER_TICK = 60.0
 PERSON_ID = "walked-person-clicked-1"
 LEG_IDS = {"walked-person-clicked-1-leg-1", "walked-person-clicked-1-leg-2"}
 
@@ -77,6 +83,7 @@ class WindowScript:
     place_person_at_tick: int | None = None
     remove_all_at_tick: int | None = None
     place_again_at_tick: int | None = None
+    speed_up_at_tick: int | None = None
     person_start_m: tuple[float, float] = PERSON_START_M
     person_kind: PlacementKind = PlacementKind.WALKED_PERSON
 
@@ -172,6 +179,8 @@ def _run_window(
             _press_button(REMOVE_ALL_LABEL)
         if tick_count in (script.place_person_at_tick, script.place_again_at_tick):
             _place_with_the_mouse(script.person_kind, script.person_start_m)
+        if tick_count == script.speed_up_at_tick:
+            _press_button(WALKING_SPEED_LABELS[WalkingSpeedChange.FASTER])
         if tick_count == script.close_at_tick:
             CloseEvent("close_event", canvas)._process()
 
@@ -387,3 +396,26 @@ def test_remove_all_makes_room_for_a_new_person_without_a_restart(
         PERSON_ID: list(range(PLACE_AT_TICK + 1, REMOVE_ALL_AT_TICK + 1)),
         "walked-person-clicked-2": list(range(PLACE_AGAIN_AT_TICK + 1, IDLE_RUN_TICKS + 1)),
     }
+
+
+@pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
+def test_the_plus_button_makes_the_walking_person_faster(
+    root_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    options = _options(root_dir, "faster", NO_COMMANDS)
+    script = WindowScript(
+        close_at_tick=RELEASE_AT_TICK,
+        held_keys=("right",),
+        hold_keys_from_tick=WALK_FROM_TICK,
+        place_person_at_tick=PLACE_AT_TICK,
+        speed_up_at_tick=SPEED_UP_AT_TICK,
+    )
+
+    _run_window(options, script, monkeypatch)
+
+    people = _payloads(options, MANUAL_PERSON_RECORD_TYPE)
+    x_by_tick = {person["tick_count"]: person["x_mm"] for person in people}
+    before_mm = x_by_tick[SPEED_UP_AT_TICK] - x_by_tick[SPEED_UP_AT_TICK - 1]
+    after_mm = x_by_tick[SPEED_UP_AT_TICK + 1] - x_by_tick[SPEED_UP_AT_TICK]
+    assert before_mm == pytest.approx(WALK_SPEED_MM_PER_TICK)
+    assert after_mm == pytest.approx(FASTER_WALK_SPEED_MM_PER_TICK)

@@ -40,6 +40,8 @@ class ClickedObstaclePlacer:
 
     The remove button takes out only what this placer put in. Obstacles of the scenario and
     of the control API stay.
+
+    The speed buttons change the speed of the walked person, and the window shows the result.
     """
 
     def __init__(
@@ -53,6 +55,7 @@ class ClickedObstaclePlacer:
         self._manual_person = manual_person
         self._placed_count = 0
         self._placed_plans: dict[str, ObstaclePlan] = {}
+        buttons.show_walking_speed(manual_person.walking_speed_mm_s())
 
     def step(self, _dt_s: float) -> None:
         if self._buttons.take_removal_request():
@@ -64,6 +67,9 @@ class ClickedObstaclePlacer:
                 continue
             self._obstacles.add(plan)
             self._placed_plans[_id_of(plan)] = plan
+        for change in self._buttons.take_walking_speed_changes():
+            self._manual_person.change_walking_speed(change)
+            self._buttons.show_walking_speed(self._manual_person.walking_speed_mm_s())
 
     def _remove_placed(self) -> None:
         for obstacle_id, plan in self._placed_plans.items():

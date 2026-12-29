@@ -1,5 +1,6 @@
 import math
 from collections.abc import Iterable
+from typing import assert_never
 
 from numpy.random import Generator  # noqa: TID251 (type only, the stream is injected)
 
@@ -12,6 +13,7 @@ from nuuops_sim.model import (
     PersonPlan,
     RectangleShape,
     RobotBodySpec,
+    WalkingSpeedChange,
 )
 from nuuops_sim.port import PersonMoveInput, SimEnginePort
 from nuuops_sim.service.body_clearance import BodyClearance, circle_overlaps
@@ -21,6 +23,10 @@ from nuuops_sim.service.leg_outlines import LegOutlines
 ROBOT_OBSTACLE_ID = "robot"
 LEG_ID_SUFFIXES = ("-leg-1", "-leg-2")
 RELEASED = PersonMoveRequest(0, 0)
+# The highest speed is normal human walking. The lowest one still moves the person.
+MIN_WALKING_SPEED_MM_S = 200.0
+MAX_WALKING_SPEED_MM_S = 1400.0
+WALKING_SPEED_STEP_MM_S = 200.0
 
 
 class ManualPerson:
@@ -48,6 +54,7 @@ class ManualPerson:
         )
         self._spec = spec
         self._random_stream = random_stream
+        self._walking_speed_mm_s = spec.walking_speed_mm_s
         # The same two legs for every placement of the run: it is the same person.
         self._leg_outlines = (LegOutlines(spec, random_stream), LegOutlines(spec, random_stream))
         # The plan and the gait are both set while the person is placed, and both None if not.
@@ -65,6 +72,24 @@ class ManualPerson:
     def plan(self) -> PersonPlan | None:
         """The plan that placed the person, or None when no person is placed."""
         return self._plan
+
+    @property
+    def walking_speed_mm_s(self) -> float:
+        return self._walking_speed_mm_s
+
+    def change_walking_speed(self, change: WalkingSpeedChange) -> None:
+        """Changes the speed by one step, within the limits. A removal keeps the speed."""
+        match change:
+            case WalkingSpeedChange.SLOWER:
+                self._walking_speed_mm_s = max(
+                    self._walking_speed_mm_s - WALKING_SPEED_STEP_MM_S, MIN_WALKING_SPEED_MM_S
+                )
+            case WalkingSpeedChange.FASTER:
+                self._walking_speed_mm_s = min(
+                    self._walking_speed_mm_s + WALKING_SPEED_STEP_MM_S, MAX_WALKING_SPEED_MM_S
+                )
+            case _:
+                assert_never(change)
 
     def place(self, plan: PersonPlan, obstacles: Iterable[ObstaclePose]) -> ManualPlacementOutcome:
         """Stands the person at the plan start, facing the way the robot faces."""
@@ -168,7 +193,7 @@ class ManualPerson:
 
     def _displacement_mm(self, request: PersonMoveRequest, dt_s: float) -> tuple[float, float]:
         # A diagonal has two signs set. Dividing by the length keeps its speed the same.
-        distance_mm = self._spec.walking_speed_mm_s * dt_s
+        distance_mm = self._walking_speed_mm_s * dt_s
         sign_length = math.hypot(request.x_sign, request.y_sign)
         return (
             distance_mm * request.x_sign / sign_length,
