@@ -28,7 +28,7 @@ from nuuops_sim.service import (
 )
 
 DT_S = 0.1
-BODY_RADIUS_MM = 250.0
+BODY_RADIUS_MM = 355.0
 NO_WALLS = np.empty((0, 4), dtype=np.float64)
 OPEN_WORLD = WorldModel(
     line_segments_mm=NO_WALLS,
@@ -90,6 +90,7 @@ class Rig:
             engine,
             ROBOT_BODY,
             ManualPersonSpec(BODY_RADIUS_MM),
+            seeds.random_for("walked person"),
         )
         self.obstacles = ObstacleSet(
             PeopleModel((), NO_WALLS, seeds.random_for("people"), BODY_RADIUS_MM, picker),

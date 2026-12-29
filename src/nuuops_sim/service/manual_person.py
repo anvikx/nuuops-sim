@@ -1,8 +1,9 @@
 import math
 from collections.abc import Iterable
 
+from numpy.random import Generator  # noqa: TID251 (type only, the stream is injected)
+
 from nuuops_sim.model import (
-    CircleShape,
     ManualPersonSpec,
     ManualPersonState,
     ManualPlacementOutcome,
@@ -13,8 +14,9 @@ from nuuops_sim.model import (
     RobotBodySpec,
 )
 from nuuops_sim.port import PersonMoveInput, SimEnginePort
-from nuuops_sim.service.body_clearance import BodyClearance
+from nuuops_sim.service.body_clearance import BodyClearance, circle_overlaps
 from nuuops_sim.service.leg_gait import LegGait
+from nuuops_sim.service.leg_outlines import LegOutlines
 
 ROBOT_OBSTACLE_ID = "robot"
 LEG_ID_SUFFIXES = ("-leg-1", "-leg-2")
@@ -26,7 +28,7 @@ class ManualPerson:
 
     The body circle lives only here. It is checked against the walls, the obstacles and
     the robot footprint, and it never goes to the engine. The engine gets the two leg
-    circles, so a laser beam can pass between the legs.
+    outlines, so a laser beam can pass between the legs.
     """
 
     def __init__(
@@ -36,6 +38,7 @@ class ManualPerson:
         engine: SimEnginePort,
         robot_body: RobotBodySpec,
         spec: ManualPersonSpec,
+        random_stream: Generator,
     ) -> None:
         self._move_input = move_input
         self._clearance = clearance
@@ -44,6 +47,9 @@ class ManualPerson:
             robot_body.footprint_length_mm, robot_body.footprint_width_mm
         )
         self._spec = spec
+        self._random_stream = random_stream
+        # The same two legs for every placement of the run: it is the same person.
+        self._leg_outlines = (LegOutlines(spec, random_stream), LegOutlines(spec, random_stream))
         # The plan and the gait are both set while the person is placed, and both None if not.
         self._plan: PersonPlan | None = None
         self._gait: LegGait | None = None
@@ -70,7 +76,13 @@ class ManualPerson:
             return ManualPlacementOutcome.BLOCKED
 
         self._plan = plan
-        self._gait = LegGait(self._spec, plan.start_x_mm, plan.start_y_mm, robot.heading_deg)
+        self._gait = LegGait(
+            self._spec,
+            plan.start_x_mm,
+            plan.start_y_mm,
+            robot.heading_deg,
+            self._random_stream,
+        )
         self._move_input.claim_keys()
         return ManualPlacementOutcome.PLACED
 
@@ -104,11 +116,15 @@ class ManualPerson:
     def leg_poses(self) -> tuple[ObstaclePose, ...]:
         if self._plan is None or self._gait is None:
             return ()
-        leg_shape = CircleShape(self._spec.leg_radius_mm)
         return tuple(
-            ObstaclePose(leg_id, x_mm, y_mm, self._gait.heading_deg, leg_shape)
-            for leg_id, (x_mm, y_mm) in zip(
-                self.leg_ids_of(self._plan.person_id), self._gait.feet_mm, strict=True
+            ObstaclePose(leg_id, x_mm, y_mm, heading_deg, outlines.for_step(step_count))
+            for leg_id, (x_mm, y_mm), heading_deg, step_count, outlines in zip(
+                self.leg_ids_of(self._plan.person_id),
+                self._gait.feet_mm,
+                self._gait.foot_headings_deg,
+                self._gait.step_counts,
+                self._leg_outlines,
+                strict=True,
             )
         )
 
@@ -126,10 +142,23 @@ class ManualPerson:
         )
 
     def is_touching_robot(self) -> bool:
-        """True when the body circle overlaps the robot footprint at this moment."""
+        """True when the contact circle or a leg overlaps the robot footprint at this moment.
+
+        The body circle does not count. It holds a full step, so it reaches past a person
+        who stands, and a robot that stops in front of the legs can already be in it.
+        """
         if self._gait is None:
             return False
-        return self._clearance.touches(*self._gait.centre_mm, self._robot_obstacle())
+
+        robot = self._robot_obstacle()
+        if circle_overlaps(*self._gait.centre_mm, self._spec.contact_radius_mm, robot):
+            return True
+        return any(
+            circle_overlaps(*foot_mm, outlines.for_step(step_count).outer_radius_mm, robot)
+            for foot_mm, step_count, outlines in zip(
+                self._gait.feet_mm, self._gait.step_counts, self._leg_outlines, strict=True
+            )
+        )
 
     def _robot_obstacle(self) -> ObstaclePose:
         pose = self._engine.true_pose()

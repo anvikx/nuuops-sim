@@ -84,6 +84,8 @@ HALF = 0.5
 NO_ELAPSED_TIME_S = 0.0
 # Not in the map or the profile, so it is assumed (see AGENTS.md on sources).
 ASSUMED_PERSON_RADIUS_MM = 250.0
+# The walked person needs a larger circle, because its legs at the longest step must fit in it.
+WALKED_PERSON_RADIUS_MM = 355.0
 
 
 class SimApplication:
@@ -201,7 +203,7 @@ class SimApplication:
         manual_person = (
             None
             if person_keys is None
-            else self._build_manual_person(person_keys, world, profile, robot)
+            else self._build_manual_person(person_keys, world, profile, robot, seeds)
         )
         obstacles = ObstacleSet(self._build_people(spec, world, seeds), manual_person)
         placer = (
@@ -279,13 +281,15 @@ class SimApplication:
         world: WorldModel,
         profile: RobotProfile,
         robot: RobotParts,
+        seeds: SeedSource,
     ) -> ManualPerson:
         return ManualPerson(
             person_keys,
-            BodyClearance(world, ASSUMED_PERSON_RADIUS_MM),
+            BodyClearance(world, WALKED_PERSON_RADIUS_MM),
             robot.engine,
             profile.to_body_spec(),
-            ManualPersonSpec(ASSUMED_PERSON_RADIUS_MM),
+            ManualPersonSpec(WALKED_PERSON_RADIUS_MM),
+            seeds.random_for("walked person"),
         )
 
     def _build_people(

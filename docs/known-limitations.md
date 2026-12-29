@@ -18,7 +18,8 @@
 * In the window, a key held while the window loses focus keeps driving the robot for up to 0.6 s of sim time. Matplotlib has no focus lost event.
 * The wandering people and the carts do not avoid the key-walked person. When one moves onto the person, the person can only step away from it.
 * A held key needs the key repeat of the operating system to act longer than 0.6 s. With a repeat delay above 0.6 s, or in `free_run` mode, a held key can walk the person or drive the robot in bursts.
-* The key-walked person keeps up to one grid cell (100 mm) more distance from walls than its radius needs.
+* The key-walked person keeps up to one grid cell (100 mm) more distance from walls than its radius needs. The radius (355 mm) holds the longest step, so the person needs a gap of about 910 mm to pass.
+* The legs of the key-walked person were compared with one lab recording: 9 walks, 1158 scans, 2026-12-29. The width, the distance between the legs and the roundness are within 15% of it (medians). The visible depth of a leg is 32% lower (40 mm, not 59 mm), and two legs that join into one wide shape are rarer. Other clothes, shoes and distances are not checked. A person from **Add person** or a scenario is still one circle.
 * No simulator reset exists, so the key-walked person has no reset behavior. Restart the sim for a new rehearsal.
 
 ## ArNetworking

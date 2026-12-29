@@ -1,7 +1,7 @@
 import math
 from collections.abc import Iterable
 
-from nuuops_sim.model import CircleShape, ObstaclePose, WorldModel
+from nuuops_sim.model import CircleShape, ObstaclePose, OutlineShape, WorldModel
 from nuuops_sim.service.occupancy_grid import DEFAULT_CELL_SIZE_MM, OccupancyGrid
 
 # A straight step is checked at points this far apart at most. Between two clear points the
@@ -50,7 +50,7 @@ class BodyClearance:
 
     def touches(self, x_mm: float, y_mm: float, obstacle: ObstaclePose) -> bool:
         """True when the body circle at the point overlaps the obstacle."""
-        return _edge_distance_mm(x_mm, y_mm, obstacle) < self._body_radius_mm
+        return circle_overlaps(x_mm, y_mm, self._body_radius_mm, obstacle)
 
     def _is_leaving(
         self, start_mm: tuple[float, float], end_mm: tuple[float, float], obstacle: ObstaclePose
@@ -60,13 +60,25 @@ class BodyClearance:
         return _edge_distance_mm(*end_mm, obstacle) > _edge_distance_mm(*start_mm, obstacle)
 
 
+def circle_overlaps(x_mm: float, y_mm: float, radius_mm: float, obstacle: ObstaclePose) -> bool:
+    """True when the circle about the point overlaps the obstacle."""
+    return _edge_distance_mm(x_mm, y_mm, obstacle) < radius_mm
+
+
 def _edge_distance_mm(x_mm: float, y_mm: float, obstacle: ObstaclePose) -> float:
-    """Distance from the point to the obstacle edge. It is negative inside the obstacle."""
+    """Distance from the point to the obstacle edge. It is negative inside the obstacle.
+
+    An uneven outline counts as the circle around it.
+    """
     offset_x_mm = x_mm - obstacle.x_mm
     offset_y_mm = y_mm - obstacle.y_mm
     shape = obstacle.shape
     if isinstance(shape, CircleShape):
         return math.hypot(offset_x_mm, offset_y_mm) - shape.radius_mm
+
+    if isinstance(shape, OutlineShape):
+        # The circle around the outline: never farther than the true edge.
+        return math.hypot(offset_x_mm, offset_y_mm) - shape.outer_radius_mm
 
     heading_rad = math.radians(obstacle.heading_deg)
     along_mm = offset_x_mm * math.cos(heading_rad) + offset_y_mm * math.sin(heading_rad)

@@ -1,3 +1,4 @@
+import math
 from collections.abc import Sequence
 from typing import assert_never
 
@@ -5,7 +6,7 @@ from irsim.env import EnvBase
 from irsim.world import ObjectBase
 
 from nuuops_sim.engine.ir_sim_units import deg_to_rad, mm_to_m
-from nuuops_sim.model import CircleShape, ObstaclePose, ObstacleShape, RectangleShape
+from nuuops_sim.model import CircleShape, ObstaclePose, ObstacleShape, OutlineShape, RectangleShape
 
 
 class ObstacleTeleporter:
@@ -57,12 +58,26 @@ def _state_m_rad(obstacle: ObstaclePose) -> list[float]:
     return [mm_to_m(obstacle.x_mm), mm_to_m(obstacle.y_mm), deg_to_rad(obstacle.heading_deg)]
 
 
-def _irsim_shape(shape: ObstacleShape) -> dict[str, str | float]:
+def _irsim_shape(shape: ObstacleShape) -> dict[str, str | float | list[list[float]]]:
     match shape:
         case CircleShape(radius_mm=radius_mm):
             return {"name": "circle", "radius": mm_to_m(radius_mm)}
+        case OutlineShape(radii_mm=radii_mm):
+            return {"name": "polygon", "vertices": _vertices_m(radii_mm)}
         case RectangleShape(length_mm=length_mm, width_mm=width_mm):
             # IR-SIM lays the length along the heading, the same as RectangleShape.
             return {"name": "rectangle", "length": mm_to_m(length_mm), "width": mm_to_m(width_mm)}
         case _:
             assert_never(shape)
+
+
+def _vertices_m(radii_mm: tuple[float, ...]) -> list[list[float]]:
+    """Corner points in the obstacle frame. IR-SIM turns them about the pose point."""
+    direction_step_rad = 2.0 * math.pi / len(radii_mm)
+    return [
+        [
+            mm_to_m(radius_mm) * math.cos(index * direction_step_rad),
+            mm_to_m(radius_mm) * math.sin(index * direction_step_rad),
+        ]
+        for index, radius_mm in enumerate(radii_mm)
+    ]

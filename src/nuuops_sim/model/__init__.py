@@ -31,6 +31,7 @@ from nuuops_sim.model.obstacle_plan import ObstaclePlan
 from nuuops_sim.model.obstacle_pose import ObstaclePose
 from nuuops_sim.model.obstacle_shape import ObstacleShape
 from nuuops_sim.model.odometry import Odometry
+from nuuops_sim.model.outline_shape import OutlineShape
 from nuuops_sim.model.patrol_mode import PatrolMode
 from nuuops_sim.model.person import Person
 from nuuops_sim.model.person_move_request import PersonMoveRequest
@@ -81,6 +82,7 @@ __all__ = [
     "ObstaclePose",
     "ObstacleShape",
     "Odometry",
+    "OutlineShape",
     "PatrolMode",
     "Person",
     "PersonMoveRequest",

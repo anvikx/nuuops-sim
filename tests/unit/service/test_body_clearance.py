@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from nuuops_sim.model import CircleShape, ObstaclePose, RectangleShape, WorldModel
+from nuuops_sim.model import CircleShape, ObstaclePose, OutlineShape, RectangleShape, WorldModel
 from nuuops_sim.service import BodyClearance
 
 BODY_RADIUS_MM = 250.0
@@ -100,3 +100,10 @@ def test_leaving_one_obstacle_does_not_open_the_way_into_the_next(clearance):
     post = ObstaclePose("post", 2420.0, 5000.0, 0.0, CircleShape(50.0))
 
     assert not clearance.is_step_clear(start_mm, (2140.0, 5000.0), (PILLAR, post))
+
+
+def test_an_uneven_outline_counts_as_the_circle_around_it(clearance):
+    uneven = ObstaclePose("uneven", 2000.0, 5000.0, 0.0, OutlineShape((50.0, 100.0, 60.0)))
+
+    assert clearance.touches(2349.0, 5000.0, uneven)
+    assert not clearance.touches(2351.0, 5000.0, uneven)

@@ -10,6 +10,7 @@ from nuuops_sim.service.laser_hit_mapper import LaserHitMapper
 from nuuops_sim.service.laser_noise_model import LaserNoiseModel
 from nuuops_sim.service.laser_sensor import LaserSensor
 from nuuops_sim.service.leg_gait import LegGait
+from nuuops_sim.service.leg_outlines import LegOutlines
 from nuuops_sim.service.localization_score_model import LocalizationScoreModel
 from nuuops_sim.service.manual_driver import MANUAL_SPEED_RATIO, ManualDriver
 from nuuops_sim.service.manual_person import ManualPerson
@@ -50,6 +51,7 @@ __all__ = [
     "LaserNoiseModel",
     "LaserSensor",
     "LegGait",
+    "LegOutlines",
     "LocalizationScoreModel",
     "ManualDriver",
     "ManualPerson",
