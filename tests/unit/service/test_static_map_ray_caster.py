@@ -67,6 +67,41 @@ def test_skipping_covered_points_keeps_every_range(origin_mm):
     assert ranges_mm == pytest.approx(expected_mm, abs=1e-6)
 
 
+def test_a_cell_that_reaches_into_max_range_is_reported():
+    world = gridded_world()
+    # The first block cells start at x = 950. Their centres at x = 1000 are out of range.
+    origin_mm = (0.0, 1200.0)
+    max_range_mm = 980.0
+
+    ranges_mm = StaticMapRayCaster(world).cast(*origin_mm, ALL_AROUND_DEG, max_range_mm)
+
+    expected_mm = brute_force_ranges(world.points_mm, origin_mm, ALL_AROUND_DEG, max_range_mm)
+    assert expected_mm.min() < max_range_mm
+    assert ranges_mm == pytest.approx(expected_mm, abs=1e-6)
+
+
+# The block cells cover x and y from 950 to 1430, so 940 is 10 mm in front of a face.
+@pytest.mark.parametrize("origin_mm", [(940.0, 955.0), (940.0, 1200.0), (1200.0, 900.0)])
+@pytest.mark.parametrize("scan_heading_deg", [0.0, 90.0, 180.0, 270.0])
+def test_a_cell_next_to_the_laser_blocks_every_beam_that_meets_it(origin_mm, scan_heading_deg):
+    world = gridded_world()
+    angles_deg = np.arange(-135.0, 135.5, 0.5) + scan_heading_deg
+
+    ranges_mm = StaticMapRayCaster(world).cast(*origin_mm, angles_deg, MAX_RANGE_MM)
+
+    expected_mm = brute_force_ranges(world.points_mm, origin_mm, angles_deg, MAX_RANGE_MM)
+    assert ranges_mm == pytest.approx(expected_mm, abs=1e-6)
+
+
+@pytest.mark.parametrize("scan_heading_deg", [0.0, 90.0, 180.0, 270.0])
+def test_a_laser_inside_a_cell_sees_nothing_past_it(scan_heading_deg):
+    angles_deg = np.arange(-135.0, 135.5, 0.5) + scan_heading_deg
+
+    ranges_mm = StaticMapRayCaster(gridded_world()).cast(960.0, 1200.0, angles_deg, MAX_RANGE_MM)
+
+    assert np.all(ranges_mm == 0.0)
+
+
 def test_a_wall_beyond_max_range_is_not_reported():
     caster = StaticMapRayCaster(tiny_world())
 

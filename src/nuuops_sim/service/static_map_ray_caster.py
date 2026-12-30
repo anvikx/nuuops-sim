@@ -111,7 +111,8 @@ class StaticMapRayCaster:
     ) -> None:
         offsets = self._points_mm - origin
         distances_mm = np.hypot(offsets[:, 0], offsets[:, 1])
-        is_near = distances_mm <= max_range_mm
+        # The cell of a point just out of range can still reach into the range.
+        is_near = distances_mm <= max_range_mm + POINT_REACH_MM
         offsets = offsets[is_near]
         distances_mm = distances_mm[is_near]
 
@@ -119,6 +120,14 @@ class StaticMapRayCaster:
         spacing_deg = beam_angles_deg[1] - beam_angles_deg[0] if beam_count > 1 else FULL_TURN_DEG
         nearest_indices = self._nearest_beams(offsets, beam_angles_deg, spacing_deg)
         window_steps = self._beam_window(distances_mm, spacing_deg)
+
+        # A window can pass the seam behind the laser and come back in at the other end of the
+        # scan, so each window is also placed one turn before and one turn after.
+        turn_steps = round(FULL_TURN_DEG / spacing_deg)
+        placements = (-turn_steps, 0, turn_steps)
+        nearest_indices = np.concatenate([nearest_indices + shift for shift in placements])
+        window_steps = np.tile(window_steps, len(placements))
+        offsets = np.tile(offsets, (len(placements), 1))
 
         # A cell whose window is wholly outside the scan, such as behind the laser, adds no pair.
         is_in_scan = (nearest_indices + window_steps >= 0) & (
@@ -175,9 +184,12 @@ class StaticMapRayCaster:
         """Beams each side of the nearest one that the cell of a point can cover.
 
         Example: a 100 mm cell 1 m away covers 4 degrees each side, 9 beams at 0.5 degree.
+        A cell that can touch or hold the laser can cover every beam, so it gets a half turn.
         """
         reach_ratio = np.minimum(POINT_REACH_MM / np.maximum(distances_mm, POINT_REACH_MM), 1.0)
-        half_angle_deg: NDArray[np.float64] = np.rad2deg(np.arcsin(reach_ratio))
+        half_angle_deg: NDArray[np.float64] = np.where(
+            distances_mm > POINT_REACH_MM, np.rad2deg(np.arcsin(reach_ratio)), FULL_TURN_DEG / 2
+        )
         return np.ceil(half_angle_deg / spacing_deg).astype(np.int64) + ROUNDING_MARGIN_STEPS
 
     def _cell_entry(
