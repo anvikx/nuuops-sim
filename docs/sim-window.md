@@ -56,7 +56,8 @@ The buttons under the map put obstacles into the running world. Click a button (
 * While the walked person is placed, the arrows walk the person and no key drives the robot, also not W, S, A and D. A robot that drives by key stops when you place the walked person.
 * A key that is down when you place or remove the walked person does nothing until you release it. Press it again to walk or to drive.
 * The person stands where you click and does not wander. A second **Walk person** click places nothing while that person exists. To place a new one, click **Remove all**, or remove only the person with `DELETE /obstacles?id=<id>`.
-* The click must leave room for the body (355 mm radius) from walls, forbidden areas, the robot and the other obstacles. If not, the sim logs a warning and places nothing.
+* The click must leave room for the body (355 mm radius) from walls, the robot and the other obstacles. If not, the sim logs a warning and places nothing.
+* The person can stand and walk in a forbidden area. Forbidden areas are a rule for the robot only.
 * Up and Down move the person along map Y. Right and Left move it along map X. Opposite keys cancel out.
 * The row under the map shows the walking speed: `Speed 400 mm/s [-] [+]`. A click on **-** or **+** changes it by 200 mm/s, from 200 to 1400 mm/s, also while the person walks. The speed is the same on a diagonal. **Remove all** keeps it, and each start of the sim begins at 400 mm/s. The step length does not change with the speed, so a fast person takes more steps, not longer ones.
 * A step that would put the body into a wall, the robot or an obstacle does not happen. The person does not slide along the wall.

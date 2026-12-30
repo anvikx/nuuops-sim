@@ -69,7 +69,7 @@ obstacles:
 
 People walk around boxes. Carts drive their path and do not avoid the robot, people or boxes.
 
-A person without `goal` wanders. It walks to a random point 1 m to 10 m away. The point is in a straight line of sight, has room to stand, and is outside forbidden areas. The person picks the next point when it arrives. It also picks a new point after 25 s on one point, for example when a box or a crowd stops it. A wanderer cannot have a `group`. The walking speed range (0.8 m/s to 1.4 m/s) is a placeholder until recorded data exists.
+A person without `goal` wanders. It walks to a random point 1 m to 10 m away. The point is in a straight line of sight and has room to stand. It can be in a forbidden area, because those areas are a rule for the robot only. The person picks the next point when it arrives. It also picks a new point after 25 s on one point, for example when a box or a crowd stops it. A wanderer cannot have a `group`. The walking speed range (0.8 m/s to 1.4 m/s) is a placeholder until recorded data exists.
 
 People avoid map walls, boxes and other people. They do not avoid the robot or carts.
 

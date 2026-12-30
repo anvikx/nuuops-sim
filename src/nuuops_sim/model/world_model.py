@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from numpy.typing import NDArray
@@ -54,3 +54,7 @@ class WorldModel:
 
     def goal_names(self) -> tuple[str, ...]:
         return tuple(goal.name for goal in self.goals)
+
+    def without_forbidden_areas(self) -> "WorldModel":
+        """The world as people use it. Forbidden areas are a rule for the robot only."""
+        return replace(self, forbidden_areas=())

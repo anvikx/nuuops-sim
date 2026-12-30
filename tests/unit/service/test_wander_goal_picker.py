@@ -1,9 +1,10 @@
+import dataclasses
 import math
 
 import numpy as np
 import pytest
 
-from nuuops_sim.model import WorldModel
+from nuuops_sim.model import ForbiddenArea, WorldModel
 from nuuops_sim.runtime.seed_source import SeedSource
 from nuuops_sim.service import OccupancyGrid, WanderGoalPicker
 from nuuops_sim.service.wander_goal_picker import MAX_LEG_MM, MIN_LEG_MM
@@ -66,6 +67,17 @@ def test_person_next_to_a_wall_can_still_walk_away_from_it():
     picker = picker_of([*ROOM_WALLS, MIDDLE_WALL])
 
     assert all(goal is not None for goal in picks(picker, 9900.0, 10000.0))
+
+
+def test_goals_can_be_in_a_forbidden_area():
+    # Forbidden areas are a rule for the robot. People do not know them.
+    area = ForbiddenArea(
+        "Stairs", ((12000.0, 0.0), (20000.0, 0.0), (20000.0, 20000.0), (12000.0, 20000.0))
+    )
+    world = dataclasses.replace(world_of(ROOM_WALLS), forbidden_areas=(area,))
+    picker = WanderGoalPicker(world, RADIUS_MM, SeedSource(1).random_for("wander"))
+
+    assert any(area.contains(*goal) for goal in picks(picker, 10000.0, 10000.0))
 
 
 def test_no_goal_when_no_leg_fits():

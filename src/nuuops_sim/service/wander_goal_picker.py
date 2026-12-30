@@ -24,16 +24,19 @@ class WanderGoalPicker:
     wall would trap the person there. Boxes are not known here: a person held up by one gets a
     new goal from the leg time limit in PeopleModel.
 
-    Forbidden areas count as blocked, because OccupancyGrid blocks them for the robot.
+    A goal can be in a forbidden area.
     """
 
     def __init__(
         self, world: WorldModel, person_radius_mm: float, random_stream: Generator
     ) -> None:
-        self._walls = OccupancyGrid(world, 0.0)
+        walking_world = world.without_forbidden_areas()
+        self._walls = OccupancyGrid(walking_world, 0.0)
         # The grid inflates from cell to cell, so a free cell can be up to one cell closer
         # to a wall than the radius. One more cell keeps the full radius free.
-        self._standing_room = OccupancyGrid(world, person_radius_mm + self._walls.cell_size_mm)
+        self._standing_room = OccupancyGrid(
+            walking_world, person_radius_mm + self._walls.cell_size_mm
+        )
         self._random_stream = random_stream
         self._sample_step_mm = self._walls.cell_size_mm / SAMPLES_PER_CELL
 

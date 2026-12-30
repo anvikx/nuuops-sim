@@ -11,13 +11,18 @@ MAX_SAMPLE_STEP_MM = 50.0
 
 
 class BodyClearance:
-    """Tells where the body circle of a person fits: off the walls and off every obstacle."""
+    """Tells where the body circle of a person fits: off the walls and off every obstacle.
+
+    A person can stand in a forbidden area.
+    """
 
     def __init__(self, world: WorldModel, body_radius_mm: float) -> None:
         self._body_radius_mm = body_radius_mm
         # The grid inflates from cell to cell, so a free cell can be up to one cell closer
         # to a wall than the radius. One more cell keeps the full radius free.
-        self._standing_room = OccupancyGrid(world, body_radius_mm + DEFAULT_CELL_SIZE_MM)
+        self._standing_room = OccupancyGrid(
+            world.without_forbidden_areas(), body_radius_mm + DEFAULT_CELL_SIZE_MM
+        )
 
     def has_room(self, x_mm: float, y_mm: float, obstacles: Iterable[ObstaclePose]) -> bool:
         if self._standing_room.is_blocked(x_mm, y_mm):

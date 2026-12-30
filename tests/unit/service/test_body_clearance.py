@@ -1,7 +1,16 @@
+import dataclasses
+
 import numpy as np
 import pytest
 
-from nuuops_sim.model import CircleShape, ObstaclePose, OutlineShape, RectangleShape, WorldModel
+from nuuops_sim.model import (
+    CircleShape,
+    ForbiddenArea,
+    ObstaclePose,
+    OutlineShape,
+    RectangleShape,
+    WorldModel,
+)
 from nuuops_sim.service import BodyClearance
 
 BODY_RADIUS_MM = 250.0
@@ -16,6 +25,10 @@ WALLED_WORLD = WorldModel(
     routes=(),
     min_corner_mm=(0.0, 0.0),
     max_corner_mm=(10000.0, 10000.0),
+)
+# The wall crosses this area, so it has open floor and a wall inside it.
+AREA_ACROSS_THE_WALL = ForbiddenArea(
+    "Stairs", ((1000.0, 1000.0), (6000.0, 1000.0), (6000.0, 9000.0), (1000.0, 9000.0))
 )
 PILLAR = ObstaclePose("pillar", 2000.0, 5000.0, 0.0, CircleShape(300.0))
 # Long side along map Y.
@@ -34,6 +47,15 @@ def test_open_floor_has_room(clearance):
 def test_no_room_when_the_body_would_reach_into_a_wall(clearance):
     assert not clearance.has_room(WALL_X_MM - 100.0, 5000.0, ())
     assert not clearance.has_room(WALL_X_MM + 100.0, 5000.0, ())
+
+
+def test_a_person_can_enter_a_forbidden_area_but_not_a_wall_in_it():
+    # Forbidden areas are a rule for the robot. People do not know them.
+    world = dataclasses.replace(WALLED_WORLD, forbidden_areas=(AREA_ACROSS_THE_WALL,))
+    clearance = BodyClearance(world, BODY_RADIUS_MM)
+
+    assert clearance.is_step_clear((500.0, 5000.0), (2000.0, 5000.0), ())
+    assert not clearance.is_step_clear((2000.0, 5000.0), (WALL_X_MM, 5000.0), ())
 
 
 def test_no_room_off_the_map(clearance):
