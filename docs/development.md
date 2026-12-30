@@ -122,7 +122,8 @@ These facts are in the code. Read them before you change the related part.
 * `pyproject.toml` pins `ir-sim` to `2.12.0`, because the engine reads private IR-SIM fields (for example the `_mpl_*` key handler ids in `engine/ir_sim_scene_builder.py`). Read those fields again after each IR-SIM upgrade.
 * pysocialforce sets the root logger to DEBUG on import, and opens `file.log` in the current folder. `main` calls `_reset_logging()` first. Keep that call first.
 * pysocialforce samples a wall with `int(length_m * 10)` points, so short walls disappear. `PeopleModel` sets the points itself, at least two for each wall.
-* The map point cell size has one source: `model.MAP_POINT_CELL_MM` (100 mm). The IR-SIM step time increases quickly when the cell gets smaller. Measure the tick time after a change.
+* The map point cell size has one source: `model.MAP_POINT_CELL_MM` (100 mm). Measure the tick time after a change.
+* IR-SIM scans only people and objects. `StaticMapRayCaster` scans the map, and `IRSimEngine` keeps the shorter range of the two for each beam. This is about 20 times faster than an IR-SIM scan of the full map. The app passes the caster to `IRSimSceneBuilder`. Without a caster, IR-SIM scans everything, and the tests use that scan as the reference. The engine sets `unobstructed` on map objects and changes `range_data` of each lidar in place, because the window draws the beams from it. It also reads `lidar_origin` and `angle_list`. A laser inside a wall reads 0 on every beam.
 * Each pacer path awaits, also with zero delay. A tick that is slower than its period otherwise stops the ARCL and control servers from running.
 * To stop inside a given distance, use `service/tick_braking.tick_braking_speed`. Plain `sqrt(2 a d)` overshoots by one tick of travel.
 * `STRICT_MODEL_CONFIG` sets `allow_inf_nan=False`, because `json.loads` reads `Infinity` and pydantic `gt=0` accepts it.

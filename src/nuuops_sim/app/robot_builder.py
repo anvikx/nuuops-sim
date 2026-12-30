@@ -82,7 +82,11 @@ class RobotBuilder:
         window_keys = self._window_keys()
         engine = IRSimEngine(
             IRSimSceneBuilder(
-                self._render_mode, window_keys, self._trail_s, self._placement_buttons
+                self._render_mode,
+                window_keys,
+                self._trail_s,
+                self._placement_buttons,
+                map_ray_caster_type=StaticMapRayCaster,
             )
         )
         engine.reset(world, body_spec, start_pose)

@@ -3,6 +3,7 @@ from nuuops_sim.port.arnet_fault_target import ArnetFaultTarget
 from nuuops_sim.port.body_port import BodyPort
 from nuuops_sim.port.manual_drive_input import ManualDriveInput
 from nuuops_sim.port.manual_person_target import ManualPersonTarget
+from nuuops_sim.port.map_ray_cast_port import MapRayCastPort
 from nuuops_sim.port.mqtt_fault_target import MqttFaultTarget
 from nuuops_sim.port.navigation_fault_target import NavigationFaultTarget
 from nuuops_sim.port.navigation_port import NavigationPort
@@ -20,6 +21,7 @@ __all__ = [
     "BodyPort",
     "ManualDriveInput",
     "ManualPersonTarget",
+    "MapRayCastPort",
     "MqttFaultTarget",
     "NavigationFaultTarget",
     "NavigationPort",

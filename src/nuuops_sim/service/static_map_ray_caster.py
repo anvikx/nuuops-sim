@@ -2,6 +2,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from nuuops_sim.model import MAP_POINT_CELL_MM, WorldModel
+from nuuops_sim.port import MapRayCastPort
 
 # Same axis aligned cell the engine draws per point, so expected and measured scans agree.
 POINT_HALF_WIDTH_MM = MAP_POINT_CELL_MM / 2
@@ -47,8 +48,8 @@ def _thin_runs(points_mm: NDArray[np.float64], along_axis: int) -> NDArray[np.fl
     return sorted_mm[is_kept]
 
 
-class StaticMapRayCaster:
-    """Expected ranges on the static map only: walls and points, never people.
+class StaticMapRayCaster(MapRayCastPort):
+    """Ranges on the static map only: walls and points, never people.
 
     Segments are tested against every beam. Each point is tested only against the beams its cell
     can cover from the origin: a few for a far point, more for a near one. Beams must be evenly

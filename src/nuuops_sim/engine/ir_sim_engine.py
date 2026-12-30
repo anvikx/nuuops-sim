@@ -34,6 +34,7 @@ class IRSimEngine(SimEnginePort):
 
     Per tick: set_obstacle_poses, set_body_velocity, step, then true_pose and cast_rays.
     Scans are computed inside step, so they show the world as it was after that step.
+    The scene decides who scans the map: IR-SIM, or the map ray caster of the scene.
     """
 
     def __init__(self, scene_builder: IRSimSceneBuilder | None = None) -> None:
@@ -75,6 +76,7 @@ class IRSimEngine(SimEnginePort):
             [self._commanded_linear_m_s, self._commanded_angular_rad_s],
             action_id=scene.robot.id,
         )
+        self._add_map_to_scans(scene)
         # IR-SIM keeps every past state for the trail and never drops one.
         del scene.robot.trajectory[: -scene.trail_state_count]
 
@@ -119,6 +121,22 @@ class IRSimEngine(SimEnginePort):
         sensor = self._require_scene().robot.sensors[self._laser_index(laser)]
         ranges_m = np.asarray(sensor.get_scan()["ranges"], dtype=np.float64)
         return ranges_m * MM_PER_M
+
+    def _add_map_to_scans(self, scene: IRSimScene) -> None:
+        """Shortens each beam that meets the map before the object IR-SIM found."""
+        if scene.map_ray_caster is None:
+            return
+
+        for sensor in scene.robot.sensors:
+            origin_x_m, origin_y_m, heading_rad = sensor.lidar_origin[:, 0]
+            map_ranges_mm = scene.map_ray_caster.cast(
+                m_to_mm(float(origin_x_m)),
+                m_to_mm(float(origin_y_m)),
+                np.rad2deg(sensor.angle_list + heading_rad),
+                m_to_mm(sensor.range_max),
+            )
+            # In place, because the window draws the beams from range_data.
+            np.minimum(sensor.range_data, map_ranges_mm / MM_PER_M, out=sensor.range_data)
 
     def _laser_index(self, laser: LaserSpec) -> int:
         if self._body is None:

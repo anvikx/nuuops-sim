@@ -9,7 +9,7 @@ The simulator loads a real MobilePlanner map and plans and follows paths. It sim
 * ARCL TCP server with password login, on port 7171 by default.
 * Goal, point and route navigation on an ARIA `.map` file, with a global planner on an inflated occupancy grid and a path follower. The planner inflates walls, scan points and forbidden areas by the map plan radius on `PlanRes` cells. The plan radius is half the robot width, or the turn radius when `UseRadiusForPlan` is true. Where there is room, paths keep the map's `PlanFreeSpace` from obstacles. While driving, each arc keeps the footprint plus `SideClearanceAtSlowSpeed`/`FastSpeed` off the laser hits. A robot blocked on its path plans around what its lasers see.
 * A drive base with velocity limits, acceleration ramps, emergency deceleration and a command watchdog.
-* 2D lasers ray cast in IR-SIM with seeded range noise, and a localization score that compares the scan with the map.
+* 2D lasers with seeded range noise (IR-SIM scans people and objects, a faster ray caster scans the map), and a localization score that compares the scan with the map.
 * People that walk between points with a social force model (pysocialforce).
 * Boxes and carts that a scenario or the control API adds and removes during a run.
 * Docking, battery, robot temperature and environment sensor models. The robot temperature warms with speed and cools back to idle when parked.

@@ -2,10 +2,10 @@ from collections.abc import Iterator
 
 import matplotlib
 import pytest
-from engine_helpers import CENTRE_LASER, make_body, make_world
+from engine_helpers import CENTRE_LASER, WALL_X_MM, make_body, make_world
 from matplotlib import pyplot
 from matplotlib.backend_bases import CloseEvent, KeyEvent, LocationEvent
-from matplotlib.collections import PathCollection
+from matplotlib.collections import LineCollection, PathCollection
 from matplotlib.patches import Circle, Polygon
 
 from nuuops_sim.engine import IRSimEngine, IRSimSceneBuilder, KeyboardDriveInput, RenderMode
@@ -21,6 +21,7 @@ from nuuops_sim.model import (
     Twist,
     WorldModel,
 )
+from nuuops_sim.service import StaticMapRayCaster
 
 START = Pose(0.0, 0.0, 0.0)
 CURVE = Twist(linear_mm_s=400.0, angular_deg_s=20.0)
@@ -211,6 +212,28 @@ def test_window_redraws_a_moved_obstacle() -> None:
     engine.step(STEP_TIME_S)
 
     assert _person_circle_centre() == pytest.approx((2.0, 1.0))
+
+
+@pytest.mark.filterwarnings("ignore:FigureCanvasAgg is non-interactive")
+def test_drawn_beams_stop_at_the_wall() -> None:
+    # IR-SIM draws the beams, but it does not see the map when a map ray caster is given.
+    engine = IRSimEngine(
+        IRSimSceneBuilder(RenderMode.WINDOW, map_ray_caster_type=StaticMapRayCaster)
+    )
+    engine.reset(make_world(), make_body(CENTRE_LASER), START)
+    engine.step(STEP_TIME_S)
+
+    engine.draw_frame()
+
+    (beams,) = [
+        collection
+        for collection in pyplot.gca().collections
+        if isinstance(collection, LineCollection)
+        and len(collection.get_segments()) == CENTRE_LASER.beam_count
+    ]
+    beam_end_x_m, _ = beams.get_segments()[CENTRE_LASER.beam_count // 2][-1]
+    # Beam points are in the laser frame.
+    assert beam_end_x_m == pytest.approx((WALL_X_MM - CENTRE_LASER.mount_x_mm) / 1000)
 
 
 def test_headless_ignores_the_planned_path() -> None:

@@ -1,4 +1,5 @@
 import math
+from collections.abc import Callable
 
 import numpy as np
 from irsim.env import EnvBase
@@ -15,6 +16,7 @@ from nuuops_sim.engine.map_overlay import MapOverlay
 from nuuops_sim.engine.placement_buttons import PlacementButtons
 from nuuops_sim.engine.render_mode import RenderMode
 from nuuops_sim.model import MAP_POINT_CELL_MM, LaserSpec, Pose, RobotBodySpec, WorldModel
+from nuuops_sim.port import MapRayCastPort
 
 STEP_TIME_S = 0.1
 POINT_CELL_SIZE_M = mm_to_m(MAP_POINT_CELL_MM)
@@ -63,6 +65,10 @@ class IRSimSceneBuilder:
 
     The keyboard and the placement buttons, when given, listen to the window. Headless they
     hear nothing.
+
+    IR-SIM tests every beam against the whole map in each step, which takes most of the tick
+    time. With a map_ray_caster_type, IR-SIM scans only people and objects, and the scene
+    carries a caster for the map. Without one, IR-SIM scans everything.
     """
 
     def __init__(
@@ -71,6 +77,7 @@ class IRSimSceneBuilder:
         keyboard: KeyboardDriveInput | KeyboardPersonInput | None = None,
         trail_s: float = DEFAULT_TRAIL_S,
         placement_buttons: PlacementButtons | None = None,
+        map_ray_caster_type: Callable[[WorldModel], MapRayCastPort] | None = None,
     ) -> None:
         if not 0 < trail_s < math.inf:
             msg = f"trail_s must be positive and finite, got {trail_s}"
@@ -78,6 +85,7 @@ class IRSimSceneBuilder:
         self._render_mode = render_mode
         self._keyboard = keyboard
         self._placement_buttons = placement_buttons
+        self._map_ray_caster_type = map_ray_caster_type
         # IR-SIM keeps one trail state per step. The engine also drops older states, see
         # IRSimEngine.step.
         self._trail_state_count = max(1, round(trail_s / STEP_TIME_S))
@@ -94,14 +102,18 @@ class IRSimSceneBuilder:
         irsim_environment.add_objects(self._map_objects(irsim_environment, world))
         robot = self._robot(irsim_environment, body, start)
         irsim_environment.add_object(robot)
+        map_ray_caster = self._map_ray_caster_type(world) if self._map_ray_caster_type else None
         if is_headless:
-            return IRSimScene(irsim_environment, robot, self._trail_state_count)
+            return IRSimScene(
+                irsim_environment, robot, self._trail_state_count, map_ray_caster=map_ray_caster
+            )
         return IRSimScene(
             irsim_environment=irsim_environment,
             robot=robot,
             trail_state_count=self._trail_state_count,
             planned_path_line=self._prepare_window(irsim_environment, world),
             window=pyplot.gcf(),
+            map_ray_caster=map_ray_caster,
         )
 
     def _prepare_window(self, irsim_environment: EnvBase, world: WorldModel) -> Line2D:
@@ -157,7 +169,13 @@ class IRSimSceneBuilder:
 
     def _map_objects(self, irsim_environment: EnvBase, world: WorldModel) -> list[ObjectBase]:
         walls = [self._wall(irsim_environment, segment_mm) for segment_mm in world.line_segments_mm]
-        return [*walls, self._point_cloud(world.points_mm)]
+        map_objects = [*walls, self._point_cloud(world.points_mm)]
+        if self._map_ray_caster_type is not None:
+            # The IR-SIM lidar skips unobstructed objects. The flag also takes them out of the
+            # IR-SIM contact check, which has no effect in "unobstructed" collision mode.
+            for map_object in map_objects:
+                map_object.unobstructed = True
+        return map_objects
 
     def _wall(self, irsim_environment: EnvBase, segment_mm: NDArray[np.float64]) -> ObjectBase:
         start_x_m, start_y_m, end_x_m, end_y_m = (mm_to_m(value) for value in segment_mm)
